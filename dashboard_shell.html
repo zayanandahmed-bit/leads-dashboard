@@ -1342,6 +1342,7 @@
     <button type="button" role="tab" id="tabCalls" aria-selected="false" aria-controls="viewCalls" tabindex="-1">Call system <span class="cs-dot" id="tabDot" data-state="off" aria-hidden="true"></span></button>
     <button type="button" role="tab" id="tabInbound" aria-selected="false" aria-controls="viewInbound" tabindex="-1">Inbound <span class="cs-dot" id="tabInDot" data-state="off" aria-hidden="true"></span></button>
     <button type="button" role="tab" id="tabClients" aria-selected="false" aria-controls="viewClients" tabindex="-1">Clients</button>
+    <button type="button" role="tab" id="tabPending" aria-selected="false" aria-controls="viewPending" tabindex="-1">Pending searches</button>
     <button type="button" role="tab" id="tabCost" aria-selected="false" aria-controls="viewCost" tabindex="-1">Cost calculator</button>
   </nav>
 
@@ -1685,6 +1686,29 @@
     </section>
   </div>
 
+  <div id="viewPending" class="view" role="tabpanel" aria-labelledby="tabPending" hidden>
+    <section class="cs-panel" aria-label="Searches not done yet">
+      <div class="cs-panel-head">
+        <h2>Searches still to do</h2>
+        <span class="cs-count num" id="pdCount"></span>
+      </div>
+      <p class="cs-hint" id="pdNote"></p>
+      <input type="search" id="pdQ" autocomplete="off" placeholder="Search area or sector&hellip;" aria-label="Search pending searches">
+      <select id="pdStatus" autocomplete="off" aria-label="Filter by status">
+        <option value="">All statuses</option>
+        <option value="blocked">Blocked (Google returned nothing)</option>
+        <option value="not tried">Not tried</option>
+        <option value="timed out">Timed out</option>
+      </select>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Sector</th><th>Area</th><th>Status</th><th class="num">Rows so far</th></tr></thead>
+          <tbody id="pdBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
   <div id="viewClients" class="view" role="tabpanel" aria-labelledby="tabClients" hidden>
     <section class="kpis" id="clKpis" aria-label="Client summary"></section>
 
@@ -1948,6 +1972,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script id="leadData" type="application/json">__LEADS__</script>
+<script id="pendingData" type="application/json">__PENDING__</script>
 
 <script>
 (function () {
@@ -5081,12 +5106,34 @@
     tdRenderAll();
   }
 
+  /* ---------- pending searches ---------- */
+
+  var PENDING = [];
+  try { PENDING = JSON.parse(document.getElementById("pendingData").textContent) || []; } catch (e) {}
+  var PD_LABEL = { "blocked": "Blocked", "not tried": "Not tried", "timed out": "Timed out", "thin": "Done, thin" };
+
+  function pdRender() {
+    var q = csEl("pdQ").value.trim().toLowerCase();
+    var st = csEl("pdStatus").value;
+    var rows = PENDING.filter(function (r) {
+      return (!st || r.status === st) && (!q || (r.search + " " + r.status).toLowerCase().indexOf(q) !== -1);
+    });
+    csEl("pdCount").textContent = rows.length + " shown";
+    csEl("pdNote").textContent = PENDING.length + " searches still to run.";
+    csEl("pdBody").innerHTML = rows.map(function (r) {
+      return "<tr><td>" + esc(r.sector) + "</td><td>" + esc(r.area) + "</td><td>" + esc(PD_LABEL[r.status] || r.status) +
+        '</td><td class="num">' + r.rows + "</td></tr>";
+    }).join("") || '<tr><td colspan="4">Nothing pending.</td></tr>';
+  }
+  csEl("pdQ").addEventListener("input", pdRender);
+  csEl("pdStatus").addEventListener("change", pdRender);
+
   /* ---------- tabs ---------- */
 
   // Written as a loop over this list — rather than one hardcoded line per
   // tab — so a new tab only needs adding here and to the click-wiring below,
   // instead of every place a tab name used to be spelled out individually.
-  var CS_TABS = ["today", "leads", "calls", "inbound", "clients", "cost"];
+  var CS_TABS = ["today", "leads", "calls", "inbound", "clients", "pending", "cost"];
 
   function csTabId(name) { return name[0].toUpperCase() + name.slice(1); }
 
@@ -5111,6 +5158,8 @@
       if (!csBooted) csBoot();
       csRenderInbound();
       csLoadRemoteLogs();     // pick up missed calls other people's devices saw
+    } else if (name === "pending") {
+      pdRender();
     } else if (name === "cost") {
       if (!ccBooted) ccBoot();
     } else if (name === "clients") {

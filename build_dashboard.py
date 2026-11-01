@@ -62,7 +62,11 @@ def main(args):
     if "__LEADS__" not in shell:
         raise SystemExit(f"{SHELL} has no __LEADS__ placeholder")
 
-    html = shell.replace("__LEADS__", leads_json)
+    try:
+        pending_json = open("pending.json", encoding="utf-8").read().replace("</", r"<\/")
+    except FileNotFoundError:
+        pending_json = "[]"
+    html = shell.replace("__LEADS__", leads_json).replace("__PENDING__", pending_json)
     open(OUT, "w", encoding="utf-8").write(html)
     print(f"built {OUT}: {len(html):,} bytes, {len(all_leads)} leads "
           f"across {', '.join(c.upper() for c in countries)}")
