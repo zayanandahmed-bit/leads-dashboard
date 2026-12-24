@@ -1413,6 +1413,12 @@
       <option value="yes">Has email</option>
       <option value="no">No email</option>
     </select>
+    <select id="fLi" autocomplete="off" aria-label="Filter by LinkedIn">
+      <option value="">Any LinkedIn</option>
+      <option value="person">Person's LinkedIn</option>
+      <option value="company">Company LinkedIn</option>
+      <option value="no">No LinkedIn</option>
+    </select>
     <button type="button" id="clearBtn" hidden>Clear filters</button>
     <span class="filter-count" id="count"></span>
   </section>
@@ -2262,7 +2268,7 @@
   var sortDir = -1;
   var selected = null;
 
-  var FILTER_IDS = ["q", "fCountry", "fBand", "fVertical", "fState", "fCity", "fStatus", "fWa", "fEmail"];
+  var FILTER_IDS = ["q", "fCountry", "fBand", "fVertical", "fState", "fCity", "fStatus", "fWa", "fEmail", "fLi"];
 
   function anyFilterSet() {
     return FILTER_IDS.some(function (id) {
@@ -2301,6 +2307,7 @@
     var stat = document.getElementById("fStatus").value;
     var wa = document.getElementById("fWa").value;
     var email = document.getElementById("fEmail").value;
+    var li = document.getElementById("fLi").value;
 
     return LEADS.filter(function (l) {
       if (country && l.country !== country) return false;
@@ -2309,6 +2316,9 @@
       if (wa === "no" && isLive(l)) return false;
       if (email === "yes" && !l.email) return false;
       if (email === "no" && l.email) return false;
+      if (li === "person" && !l.li) return false;
+      if (li === "company" && !l.liCo) return false;
+      if (li === "no" && (l.li || l.liCo)) return false;
       if (band && l.band !== band) return false;
       if (vert && l.vertical !== vert) return false;
       if (state && l.state !== state) return false;
@@ -2472,11 +2482,22 @@
       ? '<a href="mailto:' + esc(lead.email) + '">' + esc(lead.email) + "</a>"
       : "—";
 
+    /* LinkedIn is only filled in when it is confirmed, so an empty one means not found. */
+    var liLink = function (url, text) {
+      return /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\//.test(url)
+        ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(text) + "</a>" : "";
+    };
+    var liHtml = [
+      lead.li ? liLink(lead.li, lead.liName || "Profile") + (lead.liRole ? ", " + esc(lead.liRole) : "") : "",
+      lead.liCo ? liLink(lead.liCo, "Company page") : ""
+    ].filter(Boolean).join("<br>") || "—";
+
     document.getElementById("dFacts").innerHTML =
       '<div class="fact"><dt>Phone</dt><dd class="num">' + esc(lead.phone || "—") + "</dd></div>" +
       '<div class="fact"><dt>WhatsApp</dt><dd class="num ' + (lead.wa ? "wa-yes" : "wa-no") + '">' +
         (lead.wa ? "+" + esc(lead.wa) : "none") + "</dd></div>" +
       '<div class="fact" style="grid-column:1/-1"><dt>Email</dt><dd>' + emailHtml + "</dd></div>" +
+      '<div class="fact" style="grid-column:1/-1"><dt>LinkedIn</dt><dd>' + liHtml + "</dd></div>" +
       '<div class="fact" style="grid-column:1/-1"><dt>How we found it</dt><dd>' +
         esc(waDetail(lead)) + "</dd></div>" +
       '<div class="fact" style="grid-column:1/-1"><dt>Website</dt><dd>' + site + "</dd></div>" +
@@ -2762,14 +2783,16 @@
     var list = filtered();
     var head = ["name", "country", "sector", "type", "city", "phone", "whatsapp",
                 "whatsapp_source", "email", "website", "address", "reviews", "rating",
-                "closes", "signal", "band", "status", "note"];
+                "closes", "signal", "band", "status", "note",
+                "linkedin", "linkedin_name", "linkedin_role", "linkedin_company"];
     var lines = [head.join(",")].concat(list.map(function (l) {
       var e = track[l.id] || {};
       return [l.name, l.country, l.vertical, l.type, l.city, l.phone,
               l.wa ? "+" + l.wa : "", l.waSrc || "none",
               l.email || "", l.website, l.address,
               l.reviews, l.rating || "", fmtClose(l.closes), l.score, l.band,
-              statusOf(l.id), e.note || ""]
+              statusOf(l.id), e.note || "",
+              l.li || "", l.liName || "", l.liRole || "", l.liCo || ""]
         .map(function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; })
         .join(",");
     }));

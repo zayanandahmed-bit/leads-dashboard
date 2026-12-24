@@ -32,6 +32,18 @@ def build_one(country_key, sources):
     return json.load(open(out_path, encoding="utf-8"))
 
 
+def add_linkedin(leads):
+    """Put the confirmed LinkedIn pages back on their leads. Never adds or removes a lead."""
+    try:
+        pages = json.load(open("linkedin.json", encoding="utf-8"))
+    except FileNotFoundError:
+        return
+    for lead in leads:
+        x = pages.get(lead["id"])
+        if x:
+            lead.update({k: x[f] for k, f in (("li", "url"), ("liName", "name"), ("liRole", "role"), ("liCo", "company")) if x.get(f) and x[f] != "Named in the business"})
+
+
 def main(args):
     if "--all" in args:
         countries = ["uk", "uae", "usa"]
@@ -55,6 +67,7 @@ def main(args):
             print(f"skipping {key.upper()} — no data yet ({sources[0]} missing?)")
 
     all_leads.sort(key=lambda x: -x["score"])
+    add_linkedin(all_leads)
 
     shell = open(SHELL, encoding="utf-8").read()
     leads_json = json.dumps(all_leads, ensure_ascii=False).replace("</", r"<\/")
