@@ -460,6 +460,7 @@
   .pill-strong { background: var(--strong-soft); color: var(--strong); }
   .pill-watch  { background: var(--watch-soft);  color: var(--watch); }
   /* Sector is a category, not a priority — keep it out of the urgency ramp. */
+  .pill-qual   { background: var(--accent-soft); color: var(--accent-ink); margin-left: 6px; vertical-align: 1px; }
   .pill-sector { background: var(--surface-sunk); color: var(--ink-soft); border-color: var(--line-strong); }
 
   .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
@@ -1385,6 +1386,11 @@
     <div class="search">
       <input type="search" id="q" autocomplete="off" placeholder="Search name, area or postcode&hellip;" aria-label="Search leads">
     </div>
+    <select id="fQual" autocomplete="off" aria-label="Filter by qualified leads">
+      <option value="">All leads</option>
+      <option value="yes">Qualified leads</option>
+      <option value="linkedin">Qualified, owner on LinkedIn</option>
+    </select>
     <select id="fBand" autocomplete="off" aria-label="Filter by priority">
       <option value="">All priorities</option>
       <option value="prime">Prime only</option>
@@ -2268,7 +2274,7 @@
   var sortDir = -1;
   var selected = null;
 
-  var FILTER_IDS = ["q", "fCountry", "fBand", "fVertical", "fState", "fCity", "fStatus", "fWa", "fEmail", "fLi"];
+  var FILTER_IDS = ["q", "fCountry", "fBand", "fVertical", "fState", "fCity", "fStatus", "fWa", "fEmail", "fLi", "fQual"];
 
   function anyFilterSet() {
     return FILTER_IDS.some(function (id) {
@@ -2297,6 +2303,17 @@
      come back and look like missing leads. Start from a clean slate. */
   resetFilterValues();
 
+  /* Qualified leads carry qName, qRole, qWhy; qMail when the best address is not
+     the one above; qNo when we may not email them, so LinkedIn is the way in. */
+  function onLinkedIn(l) {
+    return !!(l.qName && l.li && (l.liName || "").toLowerCase() === l.qName.toLowerCase());
+  }
+
+  function qualReach(l) {
+    var mail = l.qNo ? "" : (l.qMail || l.email || "");
+    return [onLinkedIn(l) ? "LinkedIn" : "", mail].filter(Boolean).join(" or ");
+  }
+
   function filtered() {
     var q = document.getElementById("q").value.trim().toLowerCase();
     var country = document.getElementById("fCountry").value;
@@ -2308,6 +2325,7 @@
     var wa = document.getElementById("fWa").value;
     var email = document.getElementById("fEmail").value;
     var li = document.getElementById("fLi").value;
+    var qual = document.getElementById("fQual").value;
 
     return LEADS.filter(function (l) {
       if (country && l.country !== country) return false;
@@ -2316,6 +2334,8 @@
       if (wa === "no" && isLive(l)) return false;
       if (email === "yes" && !l.email) return false;
       if (email === "no" && l.email) return false;
+      if (qual && !l.qName) return false;
+      if (qual === "linkedin" && !onLinkedIn(l)) return false;
       if (li === "person" && !l.li) return false;
       if (li === "company" && !l.liCo) return false;
       if (li === "no" && (l.li || l.liCo)) return false;
@@ -2325,7 +2345,7 @@
       if (city && l.city !== city) return false;
       if (stat && statusOf(l.id) !== stat) return false;
       if (q) {
-        var hay = (l.name + " " + l.address + " " + l.type + " " + (l.email || "")).toLowerCase();
+        var hay = (l.name + " " + l.address + " " + l.type + " " + (l.email || "") + " " + (l.qName || "")).toLowerCase();
         if (hay.indexOf(q) === -1) return false;
       }
       return true;
@@ -2414,8 +2434,10 @@
       var st = statusOf(l.id);
       return '<tr data-id="' + esc(l.id) + '" aria-selected="' + (selected && selected.id === l.id) + '">' +
         '<td class="stripe-cell"><span class="stripe ' + l.band + '"></span></td>' +
-        "<td><div class='cell-name'>" + esc(l.name) + "</div>" +
-          "<div class='cell-sub'>" + esc(l.city) + " · " + esc(l.type || "—") + "</div></td>" +
+        "<td><div class='cell-name'>" + esc(l.name) +
+            (l.qName ? ' <span class="pill pill-qual">Qualified</span>' : "") + "</div>" +
+          "<div class='cell-sub'>" + esc(l.city) + " · " + esc(l.type || "—") +
+            (l.qName ? " · " + esc(l.qName) + ", " + esc(l.qRole) : "") + "</div></td>" +
         '<td><div class="score-wrap">' +
           '<span class="score-num ' + l.band + '">' + l.score + "</span>" +
           '<span class="meter"><span class="' + l.band + '" style="width:' + l.score + '%"></span></span>' +
@@ -2492,7 +2514,13 @@
       lead.liCo ? liLink(lead.liCo, "Company page") : ""
     ].filter(Boolean).join("<br>") || "—";
 
-    document.getElementById("dFacts").innerHTML =
+    var qualHtml = !lead.qName ? "" :
+      '<div class="fact" style="grid-column:1/-1"><dt>Qualified</dt><dd>' +
+        esc(lead.qName) + ", " + esc(lead.qRole) + "<br>" + esc(lead.qWhy) + "<br>Contact: " +
+        esc(qualReach(lead)).replace(/[^\s]+@[^\s]+$/, function (m) { return '<a href="mailto:' + m + '">' + m + "</a>"; }) +
+        (lead.qNo && lead.email ? "<br>Don't email: they have to agree to it first" : "") + "</dd></div>";
+
+    document.getElementById("dFacts").innerHTML = qualHtml +
       '<div class="fact"><dt>Phone</dt><dd class="num">' + esc(lead.phone || "—") + "</dd></div>" +
       '<div class="fact"><dt>WhatsApp</dt><dd class="num ' + (lead.wa ? "wa-yes" : "wa-no") + '">' +
         (lead.wa ? "+" + esc(lead.wa) : "none") + "</dd></div>" +
@@ -2784,7 +2812,8 @@
     var head = ["name", "country", "sector", "type", "city", "phone", "whatsapp",
                 "whatsapp_source", "email", "website", "address", "reviews", "rating",
                 "closes", "signal", "band", "status", "note",
-                "linkedin", "linkedin_name", "linkedin_role", "linkedin_company"];
+                "linkedin", "linkedin_name", "linkedin_role", "linkedin_company",
+                "qualified", "owner", "owner_role", "why_qualified", "reach_by"];
     var lines = [head.join(",")].concat(list.map(function (l) {
       var e = track[l.id] || {};
       return [l.name, l.country, l.vertical, l.type, l.city, l.phone,
@@ -2792,7 +2821,8 @@
               l.email || "", l.website, l.address,
               l.reviews, l.rating || "", fmtClose(l.closes), l.score, l.band,
               statusOf(l.id), e.note || "",
-              l.li || "", l.liName || "", l.liRole || "", l.liCo || ""]
+              l.li || "", l.liName || "", l.liRole || "", l.liCo || "",
+              l.qName ? "yes" : "", l.qName || "", l.qRole || "", l.qWhy || "", l.qName ? qualReach(l) : ""]
         .map(function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; })
         .join(",");
     }));
@@ -5683,12 +5713,22 @@
   // hash at all, which used to leave Today's KPIs and lists unbuilt
   // (they only got populated inside csShowView) even though its markup
   // was already sitting there visible.
-  csShowView(CS_TABS.indexOf(location.hash.slice(1)) !== -1 ? location.hash.slice(1) : "today");
+  // #qualified opens the Leads tab with only the qualified leads showing.
+  function csTabFromHash() {
+    var want = location.hash.slice(1);
+    if (want === "qualified") {
+      document.getElementById("fQual").value = "yes";
+      page = 1;
+      render();
+      return "leads";
+    }
+    return CS_TABS.indexOf(want) !== -1 ? want : "today";
+  }
+  csShowView(csTabFromHash());
   // A #calls / #cost / #leads link opened while the page is already up (or
   // Back and Forward) switches tab too, instead of doing nothing.
   window.addEventListener("hashchange", function () {
-    var want = CS_TABS.indexOf(location.hash.slice(1)) !== -1 ? location.hash.slice(1) : "today";
-    csShowView(want);
+    csShowView(csTabFromHash());
   });
 
   render();

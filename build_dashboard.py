@@ -44,6 +44,16 @@ def add_linkedin(leads):
             lead.update({k: x[f] for k, f in (("li", "url"), ("liName", "name"), ("liRole", "role"), ("liCo", "company")) if x.get(f) and x[f] != "Named in the business"})
 
 
+def add_qualified(leads):
+    """Mark the qualified leads (from outreach-desk). Never adds or removes a lead."""
+    try:
+        good = json.load(open("qualified.json", encoding="utf-8"))
+    except FileNotFoundError:
+        return
+    for lead in leads:
+        lead.update(good.get(lead["id"], {}))
+
+
 def main(args):
     if "--all" in args:
         countries = ["uk", "uae", "usa"]
@@ -68,6 +78,7 @@ def main(args):
 
     all_leads.sort(key=lambda x: -x["score"])
     add_linkedin(all_leads)
+    add_qualified(all_leads)
 
     shell = open(SHELL, encoding="utf-8").read()
     leads_json = json.dumps(all_leads, ensure_ascii=False).replace("</", r"<\/")
