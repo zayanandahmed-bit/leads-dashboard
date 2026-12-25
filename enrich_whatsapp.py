@@ -51,6 +51,12 @@ COUNTRY_PATTERNS = {
         "cc": "971",
         "e164_re": re.compile(r"^9715[024568]\d{7}$"),
     },
+    "pk": {
+        # 03xx xxxxxxx / +92 3xx xxxxxxx / 0092...
+        "mobile_re": re.compile(r"(?<!\d)(?:(?:\+|00)?92[\s\-.()]*(?:0[\s\-.()]*)?|0)3[\s\-.()]*(?:\d[\s\-.()]*){9}(?!\d)"),
+        "cc": "92",
+        "e164_re": re.compile(r"^923\d{9}$"),
+    },
     "usa": {
         # (305) 555-0123 / 305-555-0123 / +1 305 555 0123 — no reserved
         # mobile range in NANP, so this just matches any US-shaped number.
@@ -92,6 +98,8 @@ def normalise(raw: str, country: dict) -> str | None:
         n = n[2:]
     if n.startswith("0"):
         n = cc + n[1:]
+    if n.startswith(cc + "0"):
+        n = cc + n[len(cc) + 1:]  # "+44 (0)7..." and "+92 (0)3..."
     if not n.startswith(cc):
         n = cc + n  # a bare national number with no leading 0
     return n if country["e164_re"].match(n) else None
@@ -243,7 +251,7 @@ def main(leads_path, out_path, country_key="uk", workers=16):
 if __name__ == "__main__":
     a = sys.argv[1:]
     country_key = "uk"
-    for flag in ("--uk", "--uae", "--usa"):
+    for flag in ("--uk", "--uae", "--usa", "--pk"):
         if flag in a:
             country_key = flag[2:]
             a.remove(flag)
