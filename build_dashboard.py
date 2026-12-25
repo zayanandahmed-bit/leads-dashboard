@@ -14,13 +14,14 @@ tagged with a "country" field the dashboard filters on.
 
 import glob
 import json
+import re
 import subprocess
 import sys
 
 SHELL = "dashboard_shell.html"
 OUT = "signal_board.html"
 
-DEFAULT_CSV = {"uk": "uk_leads_master.csv", "uae": "uae_leads_master.csv", "usa": "usa_leads_master.csv"}
+DEFAULT_CSV = {"uk": "uk_leads_master.csv", "uae": "uae_leads_master.csv", "usa": "usa_leads_master.csv", "pk": "khi_leads_master.csv"}
 
 
 def build_one(country_key, sources):
@@ -54,13 +55,80 @@ def add_qualified(leads):
         lead.update(good.get(lead["id"], {}))
 
 
+HACKED = re.compile(r"\b(slot|gacor|togel|judi|casino|poker|sbobet|maxwin|jackpot|situs|link alternatif|bokep|viagra|toto macau|macau pools)\b", re.I)
+
+
+def bot_of(a):
+    """What the browser check saw on one site -> the board's bot fields."""
+    if HACKED.search(a.get("title") or ""):         # taken over by casino spam: nothing on it is theirs
+        return {"bot": "hacked"}
+    out = {"bot": {"whatsapp": "wa"}.get(a["bot"], a["bot"])}
+    # A chat button the site built itself, named as an assistant or a chat (not a WhatsApp one).
+    marks = " ".join(a.get("marks") or [])
+    if not a["tools"] and re.search(r"assistant|chat-?bot|\bai[- ]chat", marks, re.I):
+        out = {"bot": "ai", "botT": "their own assistant"}
+    elif out["bot"] == "none" and re.search(r"live-?\s?chat|open chat|chat with us|chat now", marks, re.I):
+        out = {"bot": "chat", "botT": "their own chat"}
+    if a["tools"]:
+        out["botT"] = ", ".join(a["tools"][:3])
+    return out
+
+
+def add_site_checks(leads):
+    """Chatbot and social pages. Never adds or removes a lead.
+
+    Karachi: site_khi/all.jsonl (site_check.py, in a real browser), links_all.jsonl
+    (more pages of the same site) and the social page Maps itself listed.
+    UK, UAE, USA: bots.json (the outreach desk's website scan)."""
+    from site_check import socials
+
+    def lines(path):
+        try:
+            return [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
+        except FileNotFoundError:
+            return []
+    seen = {x["site"]: x for x in lines("site_khi/all.jsonl")}
+    more = {x["site"]: x for x in lines("site_khi/links_all.jsonl")}
+    try:
+        bots = json.load(open("bots.json", encoding="utf-8"))
+    except FileNotFoundError:
+        bots = {}
+    # A page named by several different businesses' sites is the web designer's or theme's, not theirs.
+    used = {}
+    for site, x in seen.items():
+        for urls in x["social"].values():
+            for u in urls:
+                used.setdefault(u.lower(), set()).add(site)
+    for lead in leads:
+        maps = lead.pop("mapsSocial", "")
+        if lead["country"] != "PK":
+            lead.update(bots.get(lead["id"], {}))
+            continue
+        a, b = seen.get(lead["website"], {}), more.get(lead["website"], {})
+        if a.get("ok"):
+            lead.update(bot_of(a))
+            if lead["bot"] == "hacked":     # its links are the spammer's
+                a, b = {}, {}
+        elif a.get("down"):
+            lead["bot"] = "down"
+        soc = {k: v for k, v in socials(maps.split()).items()}
+        for src in (a.get("social") or {}, socials([u for v in (b.get("social") or {}).values() for u in (v if isinstance(v, list) else [v])])):
+            for k, v in src.items():
+                own = [u for u in v if len(used.get(u.lower(), ())) < 3]
+                if own and k not in soc:
+                    soc[k] = own
+        soc.pop("linkedin", None)   # LinkedIn has its own field, filled only when confirmed
+        if soc:
+            lead["soc"] = {k: v[0] for k, v in soc.items()}
+
+
 def main(args):
     if "--all" in args:
-        countries = ["uk", "uae", "usa"]
+        countries = ["uk", "uae", "usa", "pk"]
         args.remove("--all")
     else:
         countries = ["uk"]
-        for flag in ("--uk", "--uae", "--usa"):
+        for flag in ("--uk", "--uae", "--usa", "--pk"):
             if flag in args:
                 countries = [flag[2:]]
                 args.remove(flag)
@@ -79,6 +147,7 @@ def main(args):
     all_leads.sort(key=lambda x: -x["score"])
     add_linkedin(all_leads)
     add_qualified(all_leads)
+    add_site_checks(all_leads)
 
     shell = open(SHELL, encoding="utf-8").read()
     leads_json = json.dumps(all_leads, ensure_ascii=False).replace("</", r"<\/")

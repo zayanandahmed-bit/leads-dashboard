@@ -1400,6 +1400,7 @@
     <select id="fVertical" autocomplete="off" aria-label="Filter by sector"></select>
     <select id="fState" autocomplete="off" aria-label="Filter by state"></select>
     <select id="fCity" autocomplete="off" aria-label="Filter by city"></select>
+    <select id="fArea" autocomplete="off" aria-label="Filter by area" hidden></select>
     <select id="fStatus" autocomplete="off" aria-label="Filter by pipeline status">
       <option value="">Any status</option>
       <option value="new">Not contacted</option>
@@ -1424,6 +1425,25 @@
       <option value="person">Person's LinkedIn</option>
       <option value="company">Company LinkedIn</option>
       <option value="no">No LinkedIn</option>
+    </select>
+    <select id="fBot" autocomplete="off" aria-label="Filter by chatbot on their website">
+      <option value="">Any chatbot</option>
+      <option value="no">No chatbot or chat</option>
+      <option value="wa">WhatsApp button only</option>
+      <option value="chat">Live chat</option>
+      <option value="ai">AI chatbot</option>
+      <option value="down">Website is gone</option>
+      <option value="hacked">Website is hacked</option>
+      <option value="unknown">Not checked</option>
+    </select>
+    <select id="fSoc" autocomplete="off" aria-label="Filter by social media">
+      <option value="">Any social media</option>
+      <option value="any">Has social media</option>
+      <option value="instagram">Instagram</option>
+      <option value="facebook">Facebook</option>
+      <option value="tiktok">TikTok</option>
+      <option value="youtube">YouTube</option>
+      <option value="no">No social media found</option>
     </select>
     <button type="button" id="clearBtn" hidden>Clear filters</button>
     <span class="filter-count" id="count"></span>
@@ -1711,6 +1731,7 @@
         <option value="blocked">Blocked (Google returned nothing)</option>
         <option value="not tried">Not tried</option>
         <option value="timed out">Timed out</option>
+        <option value="missed a few">Missed a few places</option>
       </select>
       <div class="table-scroll">
         <table>
@@ -2274,7 +2295,7 @@
   var sortDir = -1;
   var selected = null;
 
-  var FILTER_IDS = ["q", "fCountry", "fBand", "fVertical", "fState", "fCity", "fStatus", "fWa", "fEmail", "fLi", "fQual"];
+  var FILTER_IDS = ["q", "fCountry", "fBand", "fVertical", "fState", "fCity", "fStatus", "fWa", "fEmail", "fLi", "fQual", "fArea", "fBot", "fSoc"];
 
   function anyFilterSet() {
     return FILTER_IDS.some(function (id) {
@@ -2309,9 +2330,26 @@
     return !!(l.qName && l.li && (l.liName || "").toLowerCase() === l.qName.toLowerCase());
   }
 
+  /* Chatbot check of their own website. Empty means it was not checked: no website, or it didn't open. */
+  function botText(l) {
+    if (l.bot === "ai") return "AI chatbot: " + l.botT;
+    if (l.bot === "chat") return "Live chat (" + l.botT + "), may be a person or a bot";
+    if (l.bot === "wa") return "No chatbot, only a WhatsApp button";
+    if (l.bot === "none") return "No chatbot or chat found";
+    if (l.bot === "down") return "Their website is gone (the link on Google Maps is dead)";
+    if (l.bot === "hacked") return "Their website is hacked (it shows casino spam)";
+    return l.website ? "Not checked, their website didn't open" : "No website to check";
+  }
+
+  var SOC_NAMES = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", x: "X",
+                    snapchat: "Snapchat", pinterest: "Pinterest", threads: "Threads" };
+
+  // Google hides some review counts from us; those say "Not known" instead of 0.
+  function reviewText(l) { return l.rvUnknown ? "Not known" : l.reviews.toLocaleString(); }
+
   function qualReach(l) {
     var mail = l.qNo ? "" : (l.qMail || l.email || "");
-    return [onLinkedIn(l) ? "LinkedIn" : "", mail].filter(Boolean).join(" or ");
+    return [onLinkedIn(l) ? "LinkedIn" : "", mail, l.qTel ? "phone " + l.phone : ""].filter(Boolean).join(" or ");
   }
 
   function filtered() {
@@ -2326,6 +2364,9 @@
     var email = document.getElementById("fEmail").value;
     var li = document.getElementById("fLi").value;
     var qual = document.getElementById("fQual").value;
+    var area = document.getElementById("fArea").value;
+    var bot = document.getElementById("fBot").value;
+    var soc = document.getElementById("fSoc").value;
 
     return LEADS.filter(function (l) {
       if (country && l.country !== country) return false;
@@ -2343,9 +2384,12 @@
       if (vert && l.vertical !== vert) return false;
       if (state && l.state !== state) return false;
       if (city && l.city !== city) return false;
+      if (area && l.area !== area) return false;
+      if (bot && (bot === "no" ? l.bot !== "none" : bot === "unknown" ? l.bot : l.bot !== bot)) return false;
+      if (soc && (soc === "any" ? !l.soc : soc === "no" ? l.soc : !(l.soc && l.soc[soc]))) return false;
       if (stat && statusOf(l.id) !== stat) return false;
       if (q) {
-        var hay = (l.name + " " + l.address + " " + l.type + " " + (l.email || "") + " " + (l.qName || "")).toLowerCase();
+        var hay = (l.name + " " + l.address + " " + (l.area || "") + " " + l.type + " " + (l.email || "") + " " + (l.qName || "")).toLowerCase();
         if (hay.indexOf(q) === -1) return false;
       }
       return true;
@@ -2436,13 +2480,13 @@
         '<td class="stripe-cell"><span class="stripe ' + l.band + '"></span></td>' +
         "<td><div class='cell-name'>" + esc(l.name) +
             (l.qName ? ' <span class="pill pill-qual">Qualified</span>' : "") + "</div>" +
-          "<div class='cell-sub'>" + esc(l.city) + " · " + esc(l.type || "—") +
+          "<div class='cell-sub'>" + esc((l.area ? l.area + ", " : "") + l.city) + " · " + esc(l.type || "—") +
             (l.qName ? " · " + esc(l.qName) + ", " + esc(l.qRole) : "") + "</div></td>" +
         '<td><div class="score-wrap">' +
           '<span class="score-num ' + l.band + '">' + l.score + "</span>" +
           '<span class="meter"><span class="' + l.band + '" style="width:' + l.score + '%"></span></span>' +
           "</div></td>" +
-        '<td class="num">' + l.reviews.toLocaleString() + "</td>" +
+        '<td class="num"' + (l.rvUnknown ? ' title="Google did not show us the number">?' : ">" + l.reviews.toLocaleString()) + "</td>" +
         '<td class="num">' + (l.rating ? l.rating.toFixed(1) : "—") + "</td>" +
         '<td class="num">' + fmtClose(l.closes) + "</td>" +
         "<td>" + '<span class="pill pill-sector">' + esc(l.vertical) + "</span></td>" +
@@ -2514,6 +2558,12 @@
       lead.liCo ? liLink(lead.liCo, "Company page") : ""
     ].filter(Boolean).join("<br>") || "—";
 
+    var socHtml = Object.keys(lead.soc || {}).map(function (k) {
+      var url = lead.soc[k];
+      return SOC_NAMES[k] && /^https:\/\/(www\.)?[a-z]+\.(com|net)\//.test(url)
+        ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + SOC_NAMES[k] + "</a>" : "";
+    }).filter(Boolean).join(" · ");
+
     var qualHtml = !lead.qName ? "" :
       '<div class="fact" style="grid-column:1/-1"><dt>Qualified</dt><dd>' +
         esc(lead.qName) + ", " + esc(lead.qRole) + "<br>" + esc(lead.qWhy) + "<br>Contact: " +
@@ -2526,10 +2576,12 @@
         (lead.wa ? "+" + esc(lead.wa) : "none") + "</dd></div>" +
       '<div class="fact" style="grid-column:1/-1"><dt>Email</dt><dd>' + emailHtml + "</dd></div>" +
       '<div class="fact" style="grid-column:1/-1"><dt>LinkedIn</dt><dd>' + liHtml + "</dd></div>" +
-      '<div class="fact" style="grid-column:1/-1"><dt>How we found it</dt><dd>' +
+      (socHtml ? '<div class="fact" style="grid-column:1/-1"><dt>Social media</dt><dd>' + socHtml + "</dd></div>" : "") +
+      '<div class="fact" style="grid-column:1/-1"><dt>Chatbot</dt><dd>' + esc(botText(lead)) + "</dd></div>" +
+      '<div class="fact" style="grid-column:1/-1"><dt>WhatsApp number from</dt><dd>' +
         esc(waDetail(lead)) + "</dd></div>" +
       '<div class="fact" style="grid-column:1/-1"><dt>Website</dt><dd>' + site + "</dd></div>" +
-      '<div class="fact"><dt>Reviews</dt><dd class="num">' + lead.reviews.toLocaleString() + "</dd></div>" +
+      '<div class="fact"><dt>Reviews</dt><dd class="num">' + esc(reviewText(lead)) + "</dd></div>" +
       '<div class="fact"><dt>Rating</dt><dd class="num">' + (lead.rating ? lead.rating.toFixed(1) : "—") + "</dd></div>" +
       '<div class="fact" style="grid-column:1/-1"><dt>Address</dt><dd>' + esc(lead.address) + "</dd></div>";
 
@@ -2625,7 +2677,7 @@
       values.map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + "</option>"; }).join("");
   }
 
-  var COUNTRY_LABEL = { UK: "United Kingdom", UAE: "United Arab Emirates", USA: "United States" };
+  var COUNTRY_LABEL = { UK: "United Kingdom", UAE: "United Arab Emirates", USA: "United States", PK: "Karachi, Pakistan" };
 
   var verticals = Array.from(new Set(LEADS.map(function (l) { return l.vertical; }))).sort();
   var countries = Array.from(new Set(LEADS.map(function (l) { return l.country; }))).sort();
@@ -2655,6 +2707,13 @@
     var current = document.getElementById("fCity").value;
     fillSelect("fCity", cities, "All cities");
     if (cities.indexOf(current) !== -1) document.getElementById("fCity").value = current;
+    // Areas exist for Karachi only, so the list shows up when Pakistan is picked.
+    var areaSel = document.getElementById("fArea");
+    var areas = country ? Array.from(new Set(scoped.map(function (l) { return l.area; }).filter(Boolean))).sort() : [];
+    var curArea = areaSel.value;
+    fillSelect("fArea", areas, "All areas");
+    areaSel.value = areas.indexOf(curArea) !== -1 ? curArea : "";
+    areaSel.hidden = areas.length === 0;
   }
   refreshCityOptions();
   countrySel.addEventListener("change", refreshCityOptions);
@@ -2677,6 +2736,8 @@
     "Signal is a 0–100 estimate, not a fact: review count stands in for enquiry volume (55 pts), " +
     "closing time for after-hours load (20), rating for whether the business can afford tooling (15), " +
     "and a live website for digital maturity (10). " +
+    "A ? means Google did not show us the review count, so the score uses an average one. " +
+    "Chatbot is read from their website without writing to them: no chatbot found is not proof there is none. " +
     "Scraped from Google Maps &mdash; verify a listing is still trading before you pitch it. " +
     "<strong>WhatsApp needs a mobile number</strong>: the number Maps lists is usually the reception " +
     "landline, so each lead's website was also scanned for a <code>wa.me</code> link or mobile. " +
@@ -2813,16 +2874,19 @@
                 "whatsapp_source", "email", "website", "address", "reviews", "rating",
                 "closes", "signal", "band", "status", "note",
                 "linkedin", "linkedin_name", "linkedin_role", "linkedin_company",
-                "qualified", "owner", "owner_role", "why_qualified", "reach_by"];
+                "qualified", "owner", "owner_role", "why_qualified", "reach_by",
+                "area", "chatbot", "chat_tool"].concat(Object.keys(SOC_NAMES));
     var lines = [head.join(",")].concat(list.map(function (l) {
       var e = track[l.id] || {};
       return [l.name, l.country, l.vertical, l.type, l.city, l.phone,
               l.wa ? "+" + l.wa : "", l.waSrc || "none",
               l.email || "", l.website, l.address,
-              l.reviews, l.rating || "", fmtClose(l.closes), l.score, l.band,
+              l.rvUnknown ? "" : l.reviews, l.rating || "", fmtClose(l.closes), l.score, l.band,
               statusOf(l.id), e.note || "",
               l.li || "", l.liName || "", l.liRole || "", l.liCo || "",
-              l.qName ? "yes" : "", l.qName || "", l.qRole || "", l.qWhy || "", l.qName ? qualReach(l) : ""]
+              l.qName ? "yes" : "", l.qName || "", l.qRole || "", l.qWhy || "", l.qName ? qualReach(l) : "",
+              l.area || "", { ai: "AI chatbot", chat: "live chat", wa: "WhatsApp button only", none: "none", down: "website is gone", hacked: "website is hacked" }[l.bot] || "not checked", l.botT || ""]
+        .concat(Object.keys(SOC_NAMES).map(function (k) { return (l.soc || {})[k] || ""; }))
         .map(function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; })
         .join(",");
     }));
@@ -3041,6 +3105,7 @@
     if (!lead) return null;
     if (lead.country === "UK") return "Europe/London";
     if (lead.country === "UAE") return "Asia/Dubai";
+    if (lead.country === "PK") return "Asia/Karachi";
     if (lead.country === "USA") return CS_US_TZ[lead.state] || "America/New_York";
     return null;
   }
@@ -4007,6 +4072,7 @@
       if (/^\+44[123]/.test(number)) return "landline";
       return "other";   // freephone and other non-geographic ranges
     }
+    if (number.indexOf("+92") === 0) return /^\+923/.test(number) ? "mobile" : "landline";
     if (number.indexOf("+971") === 0) return /^\+9715/.test(number) ? "mobile" : "landline";
     return "unknown";
   }
@@ -5163,7 +5229,7 @@
 
   var PENDING = [];
   try { PENDING = JSON.parse(document.getElementById("pendingData").textContent) || []; } catch (e) {}
-  var PD_LABEL = { "blocked": "Blocked", "not tried": "Not tried", "timed out": "Timed out", "thin": "Done, thin" };
+  var PD_LABEL = { "blocked": "Blocked", "not tried": "Not tried", "timed out": "Timed out", "missed a few": "Missed a few places", "thin": "Done, thin" };
 
   function pdRender() {
     var q = csEl("pdQ").value.trim().toLowerCase();

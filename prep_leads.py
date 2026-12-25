@@ -87,6 +87,16 @@ COUNTRIES = {
         "strip": re.compile(r"\bP\.?O\.?\s*Box\s*\d+\b", re.I),
         "drop_tokens": ("united arab emirates", "uae"),
     },
+    "pk": {
+        "cc": "92",
+        # Mobiles are 03XX XXXXXXX -> 92 3XX XXXXXXX. Landlines: 021 + 8 digits
+        # in Karachi, other cities 0 + 2-3 digit code + 6-7 digits.
+        "mobile_re": re.compile(r"^923[0-9]{9}$"),
+        "valid_len": {11, 12},
+        "cities": ["Karachi"],
+        "strip": re.compile(r"\b\d{5}\b"),
+        "drop_tokens": ("pakistan",),
+    },
     "usa": {
         "cc": "1",
         # NANP has no reserved mobile range — a landline and a mobile are the
@@ -114,7 +124,9 @@ def to_e164(raw: str, cc: str) -> str:
     n = re.sub(r"[^\d]", "", raw or "")
     if n.startswith("00"):
         n = n[2:]
-    if n.startswith(cc):
+    if n.startswith(cc + "0"):
+        n = n[len(cc):]  # "+44 (0)20 ..."
+    elif n.startswith(cc):
         return n
     if n.startswith("0"):
         n = n[1:]
@@ -149,6 +161,12 @@ def derive_city(address: str, country: dict) -> str:
     return "Other"
 
 
+# Google types seen in Karachi that the rules above put in the wrong sector, or in none.
+PK_TYPES = {"Mehndi designer": "beauty", "Housing development": "property", "Housing Estate": "property", "Housing complex": "property", "Mobile home rental agency": "property", "Executive suite rental agency": "property", "Denture care center": "dental", "Hair care service": "beauty",
+            "Hair transplantation clinic": "aesthetic", "Esthetics service": "aesthetic", "Make-up artist": "beauty", "Prosthodontist": "dental", "Oral surgeon": "dental",
+            "Oral and maxillofacial surgeon": "dental", "Plastic surgery clinic": "aesthetic", "Surgical center": "medical", "Housing society": "property", "Property investment company": "property", "Henna artist": "beauty", "Stylist": "beauty", "Apartment rental agency": "property", "Retail space rental agency": "property"}
+
+
 def derive_vertical(place_type: str) -> str:
     pt = (place_type or "").lower()
     for label, needles in VERTICAL_RULES:
@@ -171,7 +189,24 @@ def closing_hour(opens_at: str) -> int | None:
     return hour
 
 
-def score_lead(reviews: int, rating: float | None, close_h: int | None, website: str):
+def closing_from_hours(hours: str) -> int | None:
+    """Last closing time in "Friday 11 AM–12:30 PM, 3–9 PM" as a 24h integer.
+    After midnight counts as 23 (they are open all evening). Holiday or closed days give None."""
+    ends = []
+    for m in re.finditer(r"[\u2013\-]\s*(\d{1,2})(?::\d{2})?\s*(AM|PM)", (hours or "").replace("\u202f", " "), re.I):
+        h = int(m.group(1)) % 12 + (12 if m.group(2).upper() == "PM" else 0)
+        ends.append(23 if h < 6 else h)
+    if re.search(r"open 24 hours", hours or "", re.I):
+        return 23
+    return max(ends) if ends else None
+
+
+# Points an average lead with a known count gets for volume. Used when the count
+# is unknown, so a missing number neither sinks a lead nor makes it look busy.
+UNKNOWN_VOLUME = 20
+
+
+def score_lead(reviews: int, rating: float | None, close_h: int | None, website: str, unknown: bool = False):
     """0-100 opportunity score plus the reasons behind it."""
     reasons = []
 
@@ -182,7 +217,7 @@ def score_lead(reviews: int, rating: float | None, close_h: int | None, website:
         volume = min(55, round((math.log10(reviews + 1) - 1.3) / (math.log10(2000) - 1.3) * 55))
         volume = max(0, volume)
     else:
-        volume = 0
+        volume = UNKNOWN_VOLUME if unknown else 0
     if reviews >= 800:
         reasons.append(f"{reviews:,} reviews — very high customer throughput")
     elif reviews >= 300:
@@ -195,7 +230,7 @@ def score_lead(reviews: int, rating: float | None, close_h: int | None, website:
         hours = 6
     elif close_h >= 19:
         hours = 20
-        reasons.append(f"Open to {close_h - 12}PM — heavy after-hours enquiry load")
+        reasons.append(("Open past 11PM" if close_h >= 23 else f"Open to {close_h - 12}PM") + " — heavy after-hours enquiry load")
     elif close_h >= 18:
         hours = 12
         reasons.append(f"Closes {close_h - 12}PM — evening enquiries go unanswered")
@@ -208,7 +243,7 @@ def score_lead(reviews: int, rating: float | None, close_h: int | None, website:
 
     # Rating as a proxy for a healthy practice that can afford tooling.
     if rating is None:
-        rate = 4
+        rate = 10 if unknown else 4
     elif rating >= 4.7:
         rate = 15
         reasons.append(f"{rating} rating — established, has budget")
@@ -341,7 +376,8 @@ def main(paths, out_path, enrich_path="whatsapp.json", country_key="uk"):
         address = (r.get("address") or "").strip()
         city = derive_city(address, country)
         try:
-            reviews = int(r.get("reviews_count") or 0)
+            # pandas writes a whole column as "123.0" when one row has no count
+            reviews = int(float(r.get("reviews_count") or 0))
         except ValueError:
             reviews = 0
         try:
@@ -349,8 +385,13 @@ def main(paths, out_path, enrich_path="whatsapp.json", country_key="uk"):
         except ValueError:
             rating = None
 
-        close_h = closing_hour(r.get("opens_at") or "")
-        score, reasons = score_lead(reviews, rating, close_h, website)
+        # Google stopped showing the scraper review counts in autumn 2026. A place
+        # with a star rating has reviews, so an empty count there means "not known".
+        # Part of the UK run lost the rating too, so there an empty rating is "not known"
+        # as well; in the Karachi run an empty rating really means no reviews yet.
+        unknown = not (r.get("reviews_count") or "").strip() and (rating is not None or country_key == "uk")
+        close_h = closing_from_hours(r.get("hours") or "") if r.get("hours") else closing_hour(r.get("opens_at") or "")
+        score, reasons = score_lead(reviews, rating, close_h, website, unknown)
 
         # The listed number is usually the reception landline, which is never
         # on WhatsApp. Prefer a mobile discovered on the business's own site.
@@ -423,9 +464,11 @@ def main(paths, out_path, enrich_path="whatsapp.json", country_key="uk"):
             "name": name,
             "country": country_key.upper(),
             "address": address,
+            **({"area": r["area"]} if r.get("area") else {}),
+            **({"mapsSocial": r["maps_social"]} if r.get("maps_social") else {}),
             "state": state,
             "city": city,
-            "vertical": derive_vertical(r.get("place_type") or ""),
+            "vertical": derive_vertical(PK_TYPES.get(r.get("place_type") or r.get("search", "").split(" in ")[0], r.get("place_type") or r.get("search", "").split(" in ")[0]) if country_key == "pk" else r.get("place_type") or ""),
             "type": (r.get("place_type") or "").strip(),
             "website": website,
             "phone": phone,
@@ -434,6 +477,7 @@ def main(paths, out_path, enrich_path="whatsapp.json", country_key="uk"):
             "waSrc": wa_source,
             "waTried": wa_redirect_tried,
             "reviews": reviews,
+            **({"rvUnknown": 1} if unknown else {}),
             "rating": rating,
             "closes": close_h,
             "score": score,
@@ -477,7 +521,7 @@ def main(paths, out_path, enrich_path="whatsapp.json", country_key="uk"):
 if __name__ == "__main__":
     args = sys.argv[1:]
     country_key = "uk"
-    for flag in ("--uk", "--uae", "--usa"):
+    for flag in ("--uk", "--uae", "--usa", "--pk"):
         if flag in args:
             country_key = flag[2:]
             args.remove(flag)
