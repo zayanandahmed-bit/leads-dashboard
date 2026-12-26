@@ -55,7 +55,7 @@ def add_qualified(leads):
         lead.update(good.get(lead["id"], {}))
 
 
-HACKED = re.compile(r"\b(slot|gacor|togel|judi|casino|poker|sbobet|maxwin|jackpot|situs|link alternatif|bokep|viagra|toto macau|macau pools)\b", re.I)
+HACKED = re.compile(r"slotmantap|\b\w{4,}toto\b|\bslot\d+|\b(slot|gacor|togel|judi|casino|poker|sbobet|maxwin|jackpot|situs|link alternatif|bokep|viagra|toto macau|macau pools)\b", re.I)
 
 
 def bot_of(a):
@@ -79,7 +79,7 @@ def add_site_checks(leads):
 
     Karachi: site_khi/all.jsonl (site_check.py, in a real browser), links_all.jsonl
     (more pages of the same site) and the social page Maps itself listed.
-    UK, UAE, USA: bots.json (the outreach desk's website scan)."""
+    UK, UAE, USA: bots.json (the outreach desk's website scan) and socials.json (khi_socials.py)."""
     from site_check import socials
 
     def lines(path):
@@ -93,6 +93,10 @@ def add_site_checks(leads):
         bots = json.load(open("bots.json", encoding="utf-8"))
     except FileNotFoundError:
         bots = {}
+    try:
+        pages = json.load(open("socials.json", encoding="utf-8"))
+    except FileNotFoundError:
+        pages = {}
     # A page named by several different businesses' sites is the web designer's or theme's, not theirs.
     used = {}
     for site, x in seen.items():
@@ -103,6 +107,9 @@ def add_site_checks(leads):
         maps = lead.pop("mapsSocial", "")
         if lead["country"] != "PK":
             lead.update(bots.get(lead["id"], {}))
+            soc = pages.get(lead["website"])
+            if soc and lead.get("bot") != "hacked":
+                lead["soc"] = soc
             continue
         a, b = seen.get(lead["website"], {}), more.get(lead["website"], {})
         if a.get("ok"):
