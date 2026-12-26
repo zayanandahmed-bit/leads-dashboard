@@ -364,12 +364,15 @@ def main(paths, out_path, enrich_path="whatsapp.json", country_key="uk"):
         # not this business's, and its shared root breaks the dedup key.
         lookup_site = "" if is_platform_domain(website) else website
 
-        # Keep anything we can actually reach. A listing with no phone and
-        # only a platform link (or none) is neither reachable nor de-dupeable.
-        if not name or not (phone or lookup_site):
+        # Keep anything we can actually reach: a phone, their own website or
+        # their own social page. A listing with only a platform link (or none)
+        # is neither reachable nor de-dupeable.
+        page = (r.get("maps_social") or "").split()
+        if not name or not (phone or lookup_site or page):
             continue
 
-        key = phone.replace(" ", "") if phone else "site:" + lookup_site.lower()
+        key = (phone.replace(" ", "") if phone else "site:" + lookup_site.lower() if lookup_site
+               else "social:" + re.sub(r"^https?://(www\.)?", "", page[0]).strip("/").lower())
         if key in seen:
             continue
 

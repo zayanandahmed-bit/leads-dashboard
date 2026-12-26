@@ -115,6 +115,8 @@ def add_site_checks(leads):
             if re.search(r"(^|\.)(instagram|facebook|tiktok)\.com$", lead["website"] or ""):      # not a website, and the link went nowhere
                 lead["website"] = again.get(lead["id"], {}).get("website", "")
                 soc = again.get(lead["id"], {}).get("soc") or pages.get(lead["website"])
+            if maps:
+                soc = {**{k: v[0] for k, v in socials(maps.split()).items()}, **(soc or {})}
             if soc and lead.get("bot") != "hacked":
                 lead["soc"] = soc
             continue
@@ -153,6 +155,8 @@ def main(args):
         if key == "usa" and not args:
             # The nationwide run writes one CSV per search into raw_usa/.
             sources += sorted(glob.glob("raw_usa/*.csv"))
+        if not args:
+            sources += glob.glob(f"ig_only_{key}.csv")      # a social page but no phone (khi_ig_only.py)
         try:
             all_leads.extend(build_one(key, sources))
         except subprocess.CalledProcessError:
@@ -162,6 +166,9 @@ def main(args):
     add_linkedin(all_leads)
     add_qualified(all_leads)
     add_site_checks(all_leads)
+    # A business known only by its social page, when that page is already on another lead, is that lead listed twice.
+    known = {u.lower() for l in all_leads if not l["id"].startswith("social:") for u in (l.get("soc") or {}).values()}
+    all_leads = [l for l in all_leads if not (l["id"].startswith("social:") and any(u.lower() in known for u in (l.get("soc") or {}).values()))]
 
     shell = open(SHELL, encoding="utf-8").read()
     leads_json = json.dumps(all_leads, ensure_ascii=False).replace("</", r"<\/")

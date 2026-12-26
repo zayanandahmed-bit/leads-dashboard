@@ -1414,6 +1414,7 @@
       <option value="yes">WhatsApp reachable</option>
       <option value="verified">WhatsApp verified</option>
       <option value="no">No WhatsApp</option>
+      <option value="social">No phone, has social page</option>
     </select>
     <select id="fEmail" autocomplete="off" aria-label="Filter by email availability">
       <option value="">Any email</option>
@@ -2373,6 +2374,7 @@
       if (wa === "yes" && !isLive(l)) return false;
       if (wa === "verified" && l.waSrc !== "verified" && l.waSrc !== "confirmed-wa.me") return false;
       if (wa === "no" && isLive(l)) return false;
+      if (wa === "social" && (l.phone || l.wa || !l.soc)) return false;
       if (email === "yes" && !l.email) return false;
       if (email === "no" && l.email) return false;
       if (qual && !l.qName) return false;
@@ -2610,6 +2612,8 @@
       waWarn.hidden = false;
       waWarn.textContent = lead.waSrc === "not-registered"
         ? "Evolution API checked " + lead.wa + " — it is not registered on WhatsApp. Call or email instead."
+        : !lead.phone && lead.soc
+        ? "No phone number listed. Message them on " + (SOC_NAMES[Object.keys(lead.soc)[0]] || "their social page") + ", the link is above."
         : (lead.website
           ? "No WhatsApp number found — the listed number is a landline. Try the contact form or call first."
           : "No WhatsApp number found — the listed number is a landline. Call reception and ask for their mobile.");
