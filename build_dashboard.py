@@ -97,6 +97,10 @@ def add_site_checks(leads):
         pages = json.load(open("socials.json", encoding="utf-8"))
     except FileNotFoundError:
         pages = {}
+    try:        # listings whose "website" was only "instagram.com" / "facebook.com", opened again on Maps (khi_maps_apply.py)
+        again = json.load(open("maps_pages.json", encoding="utf-8"))
+    except FileNotFoundError:
+        again = {}
     # A page named by several different businesses' sites is the web designer's or theme's, not theirs.
     used = {}
     for site, x in seen.items():
@@ -108,6 +112,9 @@ def add_site_checks(leads):
         if lead["country"] != "PK":
             lead.update(bots.get(lead["id"], {}))
             soc = pages.get(lead["website"])
+            if re.search(r"(^|\.)(instagram|facebook|tiktok)\.com$", lead["website"] or ""):      # not a website, and the link went nowhere
+                lead["website"] = again.get(lead["id"], {}).get("website", "")
+                soc = again.get(lead["id"], {}).get("soc") or pages.get(lead["website"])
             if soc and lead.get("bot") != "hacked":
                 lead["soc"] = soc
             continue
