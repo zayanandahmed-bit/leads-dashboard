@@ -5784,9 +5784,14 @@
   // (they only got populated inside csShowView) even though its markup
   // was already sitting there visible.
   // #qualified opens the Leads tab with only the qualified leads showing.
+  // #karachi does the same for Karachi alone (the link the team uses).
   function csTabFromHash() {
     var want = location.hash.slice(1);
-    if (want === "qualified") {
+    if (want === "qualified" || want === "karachi") {
+      if (want === "karachi") {
+        document.getElementById("fCountry").value = "PK";
+        document.getElementById("fCountry").dispatchEvent(new Event("change"));
+      }
       document.getElementById("fQual").value = "yes";
       page = 1;
       render();
