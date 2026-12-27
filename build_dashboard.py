@@ -14,6 +14,7 @@ tagged with a "country" field the dashboard filters on.
 
 import glob
 import json
+import os
 import re
 import subprocess
 import sys
@@ -169,6 +170,11 @@ def main(args):
     # A business known only by its social page, when that page is already on another lead, is that lead listed twice.
     known = {u.lower() for l in all_leads if not l["id"].startswith("social:") for u in (l.get("soc") or {}).values()}
     all_leads = [l for l in all_leads if not (l["id"].startswith("social:") and any(u.lower() in known for u in (l.get("soc") or {}).values()))]
+
+    # Businesses Google Maps marks as permanently closed: {lead id: name}.
+    if os.path.exists("closed.json"):
+        closed = json.load(open("closed.json", encoding="utf-8"))
+        all_leads = [l for l in all_leads if l["id"] not in closed]
 
     shell = open(SHELL, encoding="utf-8").read()
     leads_json = json.dumps(all_leads, ensure_ascii=False).replace("</", r"<\/")
