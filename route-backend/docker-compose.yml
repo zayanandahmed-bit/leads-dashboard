@@ -1,0 +1,20 @@
+services:
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:latest
+    command: osrm-routed --algorithm mld --max-table-size 260 --threads 4 /osrm/karachi.osrm
+    volumes: ["./osrm:/osrm:ro"]
+    restart: always
+    mem_limit: 1g
+    networks: [inside]
+  routes:
+    image: python:3.12-slim
+    command: python -u /app/server.py
+    volumes: ["./app:/app:ro", "./data:/data"]
+    env_file: ./routes.env
+    restart: always
+    mem_limit: 512m
+    depends_on: [osrm]
+    networks: [inside, stack]
+networks:
+  inside: {}
+  stack: {name: stack_default, external: true}

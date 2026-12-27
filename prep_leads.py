@@ -201,6 +201,43 @@ def closing_from_hours(hours: str) -> int | None:
     return max(ends) if ends else None
 
 
+WEEKDAYS = ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
+
+
+def week_hours(hours: str) -> dict:
+    """"Friday 11 AM\u201312:30 PM, 3\u20139 PM; Sunday Closed" -> {"5": [[660, 750], [900, 1260]], "0": []}, in minutes.
+    Closing after midnight runs past 1440. A lone "Closed" day says nothing about other days, and most of
+    ours were read around a public holiday, so it only counts when the rest of the week is there too."""
+    out = {}
+    days = [d.strip() for d in (hours or "").replace("\u202f", " ").split(";") if d.strip()]
+    for d in days:
+        name = d.split(" ")[0].lower()
+        if name not in WEEKDAYS:
+            continue
+        w = []
+        if re.search(r"open 24 hours", d, re.I):
+            w = [[0, 1440]]
+        for m in re.finditer(r"(\d{1,2})(?::(\d\d))?\s*(AM|PM)?\s*[\u2013\-]\s*(\d{1,2})(?::(\d\d))?\s*(AM|PM)", d, re.I):
+            h1, m1, p1, h2, m2, p2 = m.groups()
+            at = lambda h, mi, p: int(h) % 12 * 60 + int(mi or 0) + (720 if p.upper() == "PM" else 0)
+            a, b = at(h1, m1, p1 or p2), at(h2, m2, p2)
+            w.append([a, b if b > a else b + 1440])
+        if w or (len(days) > 1 and re.search(r"closed", d, re.I)):
+            out[str(WEEKDAYS.index(name))] = w
+    return out
+
+
+def geo_of(r: dict) -> dict | None:
+    """Where the place is, its Google place id and its hours, for planning routes."""
+    try:
+        ll = [round(float(r["lat"]), 5), round(float(r["lng"]), 5)]
+    except (KeyError, TypeError, ValueError):
+        return None
+    g = re.search(r"!19s(ChIJ[\w-]+)", r.get("maps_url") or "")
+    h = week_hours(r.get("hours") or "")
+    return {"ll": ll, **({"g": g.group(1)} if g else {}), **({"h": h} if h else {})}
+
+
 # Points an average lead with a known count gets for volume. Used when the count
 # is unknown, so a missing number neither sinks a lead nor makes it look busy.
 UNKNOWN_VOLUME = 20
@@ -486,6 +523,7 @@ def main(paths, out_path, enrich_path="whatsapp.json", country_key="uk"):
             "score": score,
             "band": band(score),
             "reasons": reasons,
+            **({"geo": geo_of(r)} if country_key == "pk" and geo_of(r) else {}),
         }
 
     leads = sorted(seen.values(), key=lambda x: -x["score"])

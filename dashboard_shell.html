@@ -22,7 +22,7 @@
     var v = document.getElementById("sb-gate-pass").value;
     var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v));
     var hex = Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
-    if (hex === HASH) { document.getElementById("sb-gate").remove(); document.documentElement.style.overflow = ""; }
+    if (hex === HASH) { window.sbTeam = v; document.getElementById("sb-gate").remove(); document.documentElement.style.overflow = ""; window.dispatchEvent(new Event("sb-open")); }
     else { document.getElementById("sb-gate-err").style.display = "block"; document.getElementById("sb-gate-pass").select(); }
   });
 })();
@@ -721,10 +721,16 @@
     gap: 2px;
     border-bottom: 1px solid var(--line-strong);
     margin-top: -6px;
+    overflow-x: auto;                                /* on a phone the tabs slide, not the whole page */
+    overflow-y: hidden;
+    scrollbar-width: none;
   }
+  .tabs::-webkit-scrollbar { display: none; }
 
   .tabs [role="tab"] {
     display: inline-flex;
+    flex: none;
+    white-space: nowrap;
     align-items: center;
     gap: 8px;
     background: none;
@@ -1304,6 +1310,61 @@
     .wrap { padding: 20px 14px 60px; }
     .facts { grid-template-columns: 1fr; }
   }
+
+  /* ---------- Routes tab ---------- */
+  .rt-grid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .rt-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  #rtMap { height: 560px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-sunk); isolation: isolate; }
+  .rt-mapnote { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 8px; }
+  .rt-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .rt input[type="text"], .rt input[type="number"], .rt input[type="time"], .rt input[type="password"] {
+    font-family: var(--font-body); font-size: 14px; color: var(--ink); background: var(--surface-sunk);
+    border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 8px 10px; width: 100%; min-width: 0; min-height: 38px;
+  }
+  .rt input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  .rt .cs-field select { width: 100%; min-width: 0; min-height: 38px; font-size: 14px; }
+  .rt-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .rt-btns > * { flex: 1 1 auto; min-height: 42px; }
+  .rt-btns > button { text-align: center; }
+  .rt a.rt-btn {
+    display: inline-flex; align-items: center; justify-content: center; padding: 8px 14px; font-size: 13px; font-weight: 500; text-decoration: none;
+    color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius);
+  }
+  .rt a.rt-btn.btn-primary { color: var(--btn-primary-ink, #FFFFFF); background: var(--accent); border-color: var(--accent); }
+  .rt-stops { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .rt-stops li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: start; }
+  .rt-no {
+    width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    background: var(--accent); color: var(--surface); font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+  }
+  .rt-no[data-done="1"] { background: var(--ink-muted); }
+  .rt-name { padding: 0; border: 0; background: none; font-size: 14px; font-weight: 500; text-align: left; color: var(--ink); overflow-wrap: anywhere; }
+  .rt-name:hover { background: none; text-decoration: underline; }
+  .rt-sub { font-size: 12px; color: var(--ink-muted); line-height: 1.5; overflow-wrap: anywhere; }
+  .rt-ctl { display: flex; gap: 4px; }
+  .rt-ctl button { padding: 0; width: 34px; height: 34px; font-size: 14px; }
+  .rt-next { border-left: 4px solid var(--accent); }
+  .rt-next h3 { margin: 0; font-family: var(--font-display); font-size: 20px; overflow-wrap: anywhere; }
+  .rt-live { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft); }
+  .rt-live i { width: 9px; height: 9px; border-radius: 50%; background: var(--st-won); flex: none; }
+  .rt-live[data-bad="1"] i { background: var(--prime); }
+  .rt-found { list-style: none; margin: 0; padding: 0; }
+  .rt-found button { width: 100%; text-align: left; border-width: 0 0 1px; border-radius: 0; padding: 9px 4px; }
+  .rt-pin { width: 26px; height: 26px; border-radius: 50%; background: #0B6B58; color: #fff; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5);
+    display: flex; align-items: center; justify-content: center; font: 600 12px var(--font-mono); }
+  .rt-pin.is-done { background: #677978; }
+  .rt-pin.is-start { background: #0F1A1B; }
+  .rt-key { font-size: 12px; color: var(--ink-muted); display: inline-flex; align-items: center; gap: 6px; }
+  .rt-key::before { content: ""; width: 22px; border-top: 4px solid var(--k, #2F5C86); }
+  .rt-key[data-dash]::before { border-top-style: dashed; }
+  #rtTrips tr { cursor: pointer; }
+  #rtTrips tr[aria-current="true"] { background: var(--accent-soft); }
+  @media (max-width: 860px) {
+    .rt-grid { grid-template-columns: minmax(0, 1fr); }
+    .rt-side { display: contents; }                  /* one column: the map goes between the trip and the list */
+    #rtList { order: 2; }
+    #rtMap { height: 380px; }
+  }
 </style>
 
 <div class="wrap">
@@ -1340,6 +1401,7 @@
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button type="button" role="tab" id="tabToday" aria-selected="true" aria-controls="viewToday">Today</button>
     <button type="button" role="tab" id="tabLeads" aria-selected="false" aria-controls="viewLeads" tabindex="-1">Leads</button>
+    <button type="button" role="tab" id="tabRoutes" aria-selected="false" aria-controls="viewRoutes" tabindex="-1">Routes <span class="cs-dot" id="tabRoutesDot" data-state="off" aria-hidden="true"></span></button>
     <button type="button" role="tab" id="tabCalls" aria-selected="false" aria-controls="viewCalls" tabindex="-1">Call system <span class="cs-dot" id="tabDot" data-state="off" aria-hidden="true"></span></button>
     <button type="button" role="tab" id="tabInbound" aria-selected="false" aria-controls="viewInbound" tabindex="-1">Inbound <span class="cs-dot" id="tabInDot" data-state="off" aria-hidden="true"></span></button>
     <button type="button" role="tab" id="tabClients" aria-selected="false" aria-controls="viewClients" tabindex="-1">Clients</button>
@@ -1739,6 +1801,110 @@
           <thead><tr><th>Sector</th><th>Area</th><th>Status</th><th class="num">Rows so far</th></tr></thead>
           <tbody id="pdBody"></tbody>
         </table>
+      </div>
+    </section>
+  </div>
+
+  <div id="viewRoutes" class="view rt" role="tabpanel" aria-labelledby="tabRoutes" hidden>
+    <section class="kpis" id="rtKpis" aria-label="Route summary" hidden></section>
+    <div class="rt-grid">
+      <div class="rt-side">
+        <section class="cs-panel rt-next" id="rtNow" aria-label="Trip running" hidden>
+          <div class="rt-live" id="rtLive" role="status"><i></i><span></span></div>
+          <div id="rtNext"></div>
+          <button type="button" id="rtEnd">Finish trip and stop sharing location</button>
+        </section>
+
+        <section class="cs-panel" id="rtForm" aria-label="Plan a route">
+          <div class="cs-panel-head"><h2>Plan a route</h2><span class="cs-count num" id="rtCount"></span></div>
+          <label class="cs-field">Your name
+            <input type="text" id="rtRider" autocomplete="off" maxlength="40">
+          </label>
+          <div class="cs-field">Start from
+            <div class="rt-btns">
+              <button type="button" id="rtMe">My location</button>
+              <button type="button" id="rtPick" aria-pressed="false">Tap on the map</button>
+            </div>
+            <span class="cs-hint" id="rtStartNote">Not set yet.</span>
+          </div>
+          <label class="cs-field">Finish at
+            <select id="rtEndAt" autocomplete="off">
+              <option value="back">Back where I started</option>
+              <option value="last">The last place</option>
+            </select>
+          </label>
+          <label class="cs-field">Which leads
+            <select id="rtWho" autocomplete="off">
+              <option value="qual">Qualified, not visited yet</option>
+              <option value="all">All leads, not visited yet</option>
+              <option value="follow">Follow-ups (contacted or replied)</option>
+            </select>
+          </label>
+          <div class="rt-two">
+            <label class="cs-field">Area <select id="rtArea" autocomplete="off"></select></label>
+            <label class="cs-field">Sector <select id="rtVert" autocomplete="off"></select></label>
+            <label class="cs-field">Most places to visit <input type="number" id="rtMax" min="1" max="30" step="1" inputmode="numeric"></label>
+            <label class="cs-field">Minutes at each <input type="number" id="rtVisit" min="1" max="180" step="1" inputmode="numeric"></label>
+            <label class="cs-field">Leave at (empty = now) <input type="time" id="rtLeave" autocomplete="off"></label>
+            <label class="cs-field">Be done by (optional) <input type="time" id="rtUntil" autocomplete="off"></label>
+          </div>
+          <label class="cs-field">Petrol limit in rupees (optional)
+            <input type="number" id="rtBudget" min="1" step="1" inputmode="numeric">
+            <span class="cs-hint" id="rtBudgetNote"></span>
+          </label>
+          <label class="cs-toggle"><input type="checkbox" id="rtOpen" checked> Skip places that will be closed</label>
+          <p class="cs-error" id="rtErr" role="alert"></p>
+          <button type="button" class="btn-primary" id="rtGo">Plan my route</button>
+        </section>
+
+        <section class="cs-panel" id="rtList" aria-label="Places on this route" hidden>
+          <div class="cs-panel-head"><h2>Your route</h2><button type="button" class="cs-link" id="rtBest">Put in best order</button></div>
+          <p class="cs-hint" id="rtListNote"></p>
+          <ol class="rt-stops" id="rtStops"></ol>
+          <p class="cs-hint" id="rtBack"></p>
+          <label class="cs-field">Add a place
+            <input type="search" id="rtAdd" autocomplete="off" placeholder="Search a business name&hellip;">
+          </label>
+          <ul class="rt-found" id="rtFound"></ul>
+          <div id="rtStartBox">
+            <p class="cs-hint" style="margin-bottom:8px">Starting the trip shares your location with Zayan until you finish it. Keep this page open while you ride.</p>
+            <button type="button" class="btn-primary" id="rtStart" style="width:100%;min-height:44px">Start trip</button>
+          </div>
+        </section>
+      </div>
+
+      <div>
+        <div id="rtMap" role="application" aria-label="Map"></div>
+        <div class="rt-mapnote" id="rtMapNote"></div>
+      </div>
+    </div>
+
+    <section class="cs-panel" aria-label="Trips and petrol costs">
+      <div class="cs-panel-head"><h2>Trips and petrol costs</h2><button type="button" class="cs-link" id="rtLock" hidden>Lock</button></div>
+      <form id="rtBossForm" class="rt-btns">
+        <input type="password" id="rtBossCode" autocomplete="off" placeholder="Boss code" aria-label="Boss code" style="flex:3 1 180px">
+        <button type="submit">Open</button>
+      </form>
+      <p class="cs-error" id="rtBossErr" role="alert"></p>
+      <div id="rtBoss" hidden>
+        <div class="kpis" id="rtBossKpis"></div>
+        <div class="rt-two" style="margin:14px 0;max-width:560px">
+          <label class="cs-field">Show
+            <select id="rtDays" autocomplete="off"><option value="7">Last 7 days</option><option value="31" selected>Last 31 days</option><option value="92">Last 3 months</option><option value="366">Last 12 months</option></select>
+          </label>
+          <label class="cs-field">Person <select id="rtWhoTrip" autocomplete="off"></select></label>
+          <label class="cs-field">Km on 1 litre <input type="number" id="rtKmpl" min="1" max="200" step="0.5" inputmode="decimal"></label>
+          <label class="cs-field">Petrol price per litre (Rs) <input type="number" id="rtPrice" min="1" max="5000" step="0.01" inputmode="decimal"></label>
+        </div>
+        <button type="button" id="rtSaveSet">Save petrol numbers</button>
+        <div class="table-scroll" style="margin-top:14px">
+          <table>
+            <thead><tr><th>Trip</th><th>Person</th><th class="num">Km</th><th class="num">Litres</th><th class="num">Petrol</th><th class="num">Places</th><th class="num">Per place</th></tr></thead>
+            <tbody id="rtTrips"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="rtNoTrips" hidden>No trips yet.</div>
+        <div id="rtTripBox" style="margin-top:14px"></div>
       </div>
     </section>
   </div>
@@ -5256,7 +5422,7 @@
   // Written as a loop over this list — rather than one hardcoded line per
   // tab — so a new tab only needs adding here and to the click-wiring below,
   // instead of every place a tab name used to be spelled out individually.
-  var CS_TABS = ["today", "leads", "calls", "inbound", "clients", "pending", "cost"];
+  var CS_TABS = ["today", "leads", "routes", "calls", "inbound", "clients", "pending", "cost"];
 
   function csTabId(name) { return name[0].toUpperCase() + name.slice(1); }
 
@@ -5268,6 +5434,7 @@
       var tab = csEl("tab" + csTabId(t));
       tab.setAttribute("aria-selected", String(on));
       tab.tabIndex = on ? 0 : -1;
+      if (on) tab.parentNode.scrollLeft = tab.offsetLeft - tab.parentNode.offsetLeft - 40;
     });
     document.querySelector(".region-picker").hidden = name !== "leads" || countries.length <= 1;
     csEl("exportBtn").hidden = name !== "leads";
@@ -5281,6 +5448,8 @@
       if (!csBooted) csBoot();
       csRenderInbound();
       csLoadRemoteLogs();     // pick up missed calls other people's devices saw
+    } else if (name === "routes") {
+      rtOpenView();
     } else if (name === "pending") {
       pdRender();
     } else if (name === "cost") {
@@ -5779,6 +5948,688 @@
     }
   });
 
+  /* ================================================================
+     Routes: plan the day's visits on the least petrol, follow the trip
+     on the phone, and work out what the petrol cost.
+
+     Locations are never written to this page or to Supabase. They go to
+     our own server (route-backend/), which only shows them to someone
+     with the boss code, or to the phone that made the trip.
+     ================================================================ */
+
+  var RT_API = "https://wa.daysback.si/routes";
+  var rtBooted = false, rtMap = null, rtLayers = {}, rtMapFit = null, rtPicking = false;
+  var rtSet = { kmpl: 40, price: 305 };
+  var rtCfg = Object.assign({ rider: "", endAt: "back", who: "qual", area: "", vert: "", max: 10, visit: 15, until: "", budget: "", open: true, start: null },
+    csLoadJson("signalboard.route.cfg", {}));
+  var rtPlan = csLoadJson("signalboard.route.plan", null);
+  var rtTrip = csLoadJson("signalboard.route.trip", null);     // the trip running on this phone
+  var rtOut = csLoadJson("signalboard.route.out", { pts: [], calls: [] });   // not sent yet
+  var rtWatch = null, rtWake = null, rtHere = null, rtSendTimer = null, rtSending = false, rtNetBad = false, rtGpsBad = "";
+  var rtArrived = null, rtTrail = [], rtBossTrips = [], rtShown = null, rtBossTimer = null, rtBusy = false;
+  var RT_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  function rtBossCode() { return csLoadJson("signalboard.route.boss", ""); }
+
+  function rtCall(path, body, head) {
+    var h = Object.assign({}, head || {});
+    if (!h["X-Trip"]) {
+      if (rtBossCode()) h["X-Boss"] = rtBossCode();
+      if (window.sbTeam) h["X-Team"] = window.sbTeam;
+    }
+    if (body) h["Content-Type"] = "application/json";
+    var ctrl = new AbortController(), timer = setTimeout(function () { ctrl.abort(); }, 45000);
+    return fetch(RT_API + path, { method: body ? "POST" : "GET", headers: h, body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (!r.ok) { var e = new Error(d.error || "The route server answered " + r.status); e.status = r.status; throw e; }
+          return d;
+        });
+      }, function () { throw new Error("Can't reach the route server. Check your internet."); })
+      .finally(function () { clearTimeout(timer); });
+  }
+
+  /* ---------- time and hours (always Karachi time) ---------- */
+
+  function rtNow() {
+    var p = {};
+    new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Karachi", weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+    return { day: RT_DAYS.indexOf(p.weekday), min: Number(p.hour) * 60 + Number(p.minute) };
+  }
+  function rtClock(m) {
+    m = ((Math.round(m) % 1440) + 1440) % 1440;
+    var h = Math.floor(m / 60), n = m % 60;
+    return (h % 12 || 12) + (n ? ":" + String(n).padStart(2, "0") : "") + (h < 12 ? " AM" : " PM");
+  }
+  function rtMins(v) { var m = /^(\d\d?):(\d\d)/.exec(v || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
+  function rtWhen(t) {
+    return new Date(t * 1000).toLocaleString("en-GB", { timeZone: "Asia/Karachi", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+  }
+  /* Google was read on one day for most places, so another day's hours are a guess and are shown as one. */
+  function rtHours(lead, day) {
+    var h = lead.geo && lead.geo.h;
+    if (!h) return null;
+    if (h[day]) return { w: h[day], sure: true };
+    var k = Object.keys(h).filter(function (d) { return h[d].length; })[0];
+    return k === undefined ? null : { w: h[k], sure: false, day: RT_DAYS[k] };
+  }
+  function rtHoursText(lead, day) {
+    var h = rtHours(lead, day);
+    if (!h) return "hours not known, call first";
+    if (!h.w.length) return "closed today";
+    var t = h.w.map(function (x) { return x[1] - x[0] >= 1440 ? "24 hours" : rtClock(x[0]) + " to " + rtClock(x[1]); }).join(", ");
+    return "open " + t + (h.sure ? "" : " on " + h.day);
+  }
+
+  /* ---------- small helpers ---------- */
+
+  function rtRs(km, s) { s = s || rtSet; return Math.round(km / s.kmpl * s.price); }
+  function rtKm(k) { return k < 10 ? k.toFixed(1) : String(Math.round(k)); }
+  function rtRupees(n) { return "Rs " + Number(n).toLocaleString("en-US"); }
+  function rtTile(label, value, note) {
+    return '<div class="kpi"><span class="kpi-label">' + esc(label) + '</span><span class="kpi-value">' + esc(value) + '</span><span class="kpi-note">' + esc(note || "") + "</span></div>";
+  }
+  function rtLead(id) { return LEAD_BY_ID[id]; }
+  function rtFar(a, b) {
+    var r = Math.PI / 180, x = (b[1] - a[1]) * r * Math.cos((a[0] + b[0]) / 2 * r), y = (b[0] - a[0]) * r;
+    return Math.sqrt(x * x + y * y) * 6371;
+  }
+  function rtGoogle(lead) {
+    return "https://www.google.com/maps/dir/?api=1&destination=" + lead.geo.ll.join(",") +
+      (lead.geo.g ? "&destination_place_id=" + encodeURIComponent(lead.geo.g) : "") + "&travelmode=two-wheeler";
+  }
+  function rtErr(msg) { csEl("rtErr").textContent = msg || ""; }
+  function rtSaveCfg() { csSaveJson("signalboard.route.cfg", rtCfg); }
+  function rtSavePlan() { csSaveJson("signalboard.route.plan", rtPlan); }
+  function rtSaveTrip() { csSaveJson("signalboard.route.trip", rtTrip); }
+  function rtSaveOut() { csSaveJson("signalboard.route.out", rtOut); }
+  function rtDone(id) { return !!(rtTrip && rtTrip.done && rtTrip.done[id]); }
+
+  /* ---------- map ---------- */
+
+  function rtLoadMap() {
+    if (rtMapFit) return rtMapFit;
+    rtMapFit = new Promise(function (ok, no) {
+      var c = document.createElement("link");
+      c.rel = "stylesheet"; c.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; c.crossOrigin = "";
+      c.integrity = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";
+      document.head.appendChild(c);
+      var s = document.createElement("script");
+      s.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"; s.crossOrigin = "";
+      s.integrity = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";
+      s.onload = ok; s.onerror = function () { rtMapFit = null; no(); };
+      document.head.appendChild(s);
+    }).then(function () {
+      rtMap = L.map("rtMap", { zoomControl: true }).setView([24.8607, 67.05], 11);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(rtMap);
+      ["plan", "trail", "pins", "me"].forEach(function (n) { rtLayers[n] = L.layerGroup().addTo(rtMap); });
+      rtMap.on("click", function (ev) {
+        if (!rtPicking) return;
+        rtSetStart([ev.latlng.lat, ev.latlng.lng], "Picked on the map.");
+        rtPick(false);
+      });
+    }).catch(function () {
+      csEl("rtMap").innerHTML = '<p class="cs-hint" style="padding:16px">The map could not load. Planning still works without it.</p>';
+    });
+    return rtMapFit;
+  }
+  function rtPin(ll, text, cls, title) {
+    return L.marker(ll, { title: title || "", icon: L.divIcon({ className: "", html: '<div class="rt-pin ' + (cls || "") + '">' + esc(text) + "</div>", iconSize: [26, 26], iconAnchor: [13, 13] }) });
+  }
+  function rtDrawTrail(trail) {
+    var run = [], gap = null, last = null;
+    var flush = function () {
+      if (run.length > 1) L.polyline(run, gap ? { color: "#677978", weight: 4, dashArray: "2 8" } : { color: "#2F5C86", weight: 5, opacity: .85 }).addTo(rtLayers.trail);
+    };
+    trail.forEach(function (p) {
+      if (gap !== null && !!p[2] !== gap) { flush(); run = last ? [last] : []; }
+      gap = !!p[2]; last = [p[0], p[1]]; run.push(last);
+    });
+    flush();
+  }
+  function rtDraw(fit) {
+    if (!rtMap) return;
+    Object.keys(rtLayers).forEach(function (n) { rtLayers[n].clearLayers(); });
+    var pts = [], note = "";
+    if (rtShown) {                                   // a trip opened from the costs table
+      rtDrawTrail(rtShown.trail);
+      rtShown.trail.forEach(function (p) { pts.push([p[0], p[1]]); });
+      rtShown.stops.forEach(function (s, i) {
+        var l = rtLead(s.lead), ll = s.lat != null ? [s.lat, s.lng] : l && l.geo ? l.geo.ll : null;
+        if (ll) { pts.push(ll); rtPin(ll, i + 1, "is-done", s.name).bindPopup(esc(s.name)).addTo(rtLayers.pins); }
+      });
+      if (rtShown.live && rtShown.at) { L.circleMarker(rtShown.at, { radius: 9, color: "#fff", weight: 3, fillColor: "#2F7DE1", fillOpacity: 1 }).addTo(rtLayers.me); pts.push(rtShown.at); }
+      note = "<strong>" + esc(rtShown.rider + ", " + rtWhen(rtShown.t0)) + '</strong><span class="rt-key">where they went</span>' +
+        '<span class="rt-key" data-dash style="--k:#677978">phone was asleep, shortest road assumed</span><button type="button" class="cs-link" id="rtUnshow">Back to my route</button>';
+    } else {
+      if (rtPlan) {
+        L.polyline(rtPlan.line, { color: "#0B6B58", weight: 5, opacity: .75 }).addTo(rtLayers.plan);
+        rtPlan.stops.forEach(function (s, i) {
+          var l = rtLead(s.id);
+          if (!l) return;
+          pts.push(l.geo.ll);
+          rtPin(l.geo.ll, i + 1, rtDone(s.id) ? "is-done" : "", l.name).bindPopup("<strong>" + esc(l.name) + "</strong><br>" + esc(l.area || "")).addTo(rtLayers.pins);
+        });
+        note = '<span class="rt-key" style="--k:#0B6B58">planned route</span>';
+      }
+      if (rtTrip && rtTrail.length > 1) { rtDrawTrail(rtTrail); note += '<span class="rt-key">where you went</span>'; }
+      var st = rtPlan ? rtPlan.start : rtCfg.start;
+      if (st) { pts.push(st); rtPin(st, "S", "is-start", "Start").addTo(rtLayers.pins); }
+      if (rtHere) L.circleMarker([rtHere[1], rtHere[2]], { radius: 9, color: "#fff", weight: 3, fillColor: "#2F7DE1", fillOpacity: 1 }).addTo(rtLayers.me);
+    }
+    csEl("rtMapNote").innerHTML = note;
+    if (fit && pts.length) rtMap.fitBounds(L.latLngBounds(pts).pad(.12), { maxZoom: 15 });
+  }
+
+  /* ---------- planning ---------- */
+
+  function rtSetStart(ll, note) {
+    if (!(ll[0] > 24.65 && ll[0] < 25.45 && ll[1] > 66.6 && ll[1] < 67.75)) { rtErr("That place is outside Karachi. Pick the start on the map."); return; }
+    rtErr("");
+    rtCfg.start = [Number(ll[0].toFixed(5)), Number(ll[1].toFixed(5))];
+    rtSaveCfg();
+    csEl("rtStartNote").textContent = note;
+    if (!rtPlan) rtDraw(false);
+    if (rtMap && !rtPlan) rtMap.setView(rtCfg.start, 13);
+  }
+  function rtPick(on) {
+    rtPicking = on;
+    csEl("rtPick").setAttribute("aria-pressed", String(on));
+    csEl("rtMap").style.cursor = on ? "crosshair" : "";
+    if (on) { csEl("rtStartNote").textContent = "Now tap your starting place on the map."; csEl("rtMap").scrollIntoView({ block: "center", behavior: "smooth" }); }
+  }
+  function rtLocate() {
+    if (!navigator.geolocation) { rtErr("This phone does not give its location to websites. Tap the map instead."); return; }
+    csEl("rtStartNote").textContent = "Finding you…";
+    navigator.geolocation.getCurrentPosition(function (p) {
+      rtSetStart([p.coords.latitude, p.coords.longitude], "Your location, right to about " + Math.round(p.coords.accuracy) + " m.");
+    }, function (e) {
+      csEl("rtStartNote").textContent = "Not set yet.";
+      rtErr(e.code === 1 ? "Location is blocked for this page. Allow it in your browser settings, or tap the map." : "Could not find your location. Try again outside, or tap the map.");
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 15000 });
+  }
+
+  function rtPool() {
+    return LEADS.filter(function (l) {
+      if (l.country !== "PK" || !l.geo) return false;
+      if (rtCfg.area && l.area !== rtCfg.area) return false;
+      if (rtCfg.vert && l.vertical !== rtCfg.vert) return false;
+      var st = statusOf(l.id);
+      if (rtCfg.who === "follow") return st === "contacted" || st === "replied";
+      return st === "new" && (rtCfg.who === "all" || !!l.qName);
+    });
+  }
+  function rtLimitKm() { var b = Number(rtCfg.budget); return b > 0 ? b / rtSet.price * rtSet.kmpl : null; }
+  function rtRenderForm() {
+    var n = rtPool().length;
+    csEl("rtCount").textContent = n.toLocaleString("en-US") + (n === 1 ? " place" : " places") + " to choose from";
+    var k = rtLimitKm();
+    csEl("rtBudgetNote").textContent = k ? "That is about " + rtKm(k) + " km." : rtSet.kmpl + " km on 1 litre, petrol at Rs " + rtSet.price + ".";
+  }
+  function rtReadForm() {
+    rtCfg.rider = csEl("rtRider").value.trim();
+    rtCfg.endAt = csEl("rtEndAt").value;
+    rtCfg.who = csEl("rtWho").value;
+    rtCfg.area = csEl("rtArea").value;
+    rtCfg.vert = csEl("rtVert").value;
+    rtCfg.max = Math.min(30, Math.max(1, Math.round(Number(csEl("rtMax").value)) || 10));
+    rtCfg.visit = Math.min(180, Math.max(1, Math.round(Number(csEl("rtVisit").value)) || 15));
+    rtCfg.until = csEl("rtUntil").value;
+    rtCfg.budget = csEl("rtBudget").value;
+    rtCfg.open = csEl("rtOpen").checked;
+    rtSaveCfg();
+    rtRenderForm();
+  }
+
+  function rtAsk(stops, opts, quiet) {
+    if (rtBusy) return Promise.resolve(false);
+    var now = rtNow(), leave = rtMins(csEl("rtLeave").value), until = rtMins(rtCfg.until), start = opts.start || rtCfg.start;
+    var depart = leave === null || rtTrip ? now.min : leave;
+    if (until !== null && until < depart) until += 1440;           // finishing after midnight
+    rtBusy = true; rtErr("");
+    csEl("rtGo").disabled = true; csEl("rtGo").textContent = "Working out the best route…";
+    var body = {
+      start: start, end: rtCfg.endAt === "back" ? (rtPlan && rtTrip ? rtPlan.home || rtPlan.start : start) : null, depart: depart, visit: rtCfg.visit,
+      max_stops: opts.max || rtCfg.max, fixed: !!opts.fixed,
+      max_km: opts.free ? null : rtLimitKm(), until: opts.free ? null : until,
+      stops: stops.map(function (l) {
+        var h = rtCfg.open && !opts.free ? rtHours(l, now.day) : null;
+        return { id: l.id, lat: l.geo.ll[0], lng: l.geo.ll[1], w: h ? h.w : null, keep: !!opts.keep };
+      })
+    };
+    return rtCall("/plan", body).then(function (d) {
+      if (!d.order.length) {
+        rtErr("Nothing fits. Give it more petrol or time, pick a bigger area, or allow closed places.");
+        return false;
+      }
+      rtPlan = { start: start, home: body.end, stops: d.order, line: d.line, km: d.km, back: d.back_km, finish: d.finish, depart: depart, day: now.day, asked: opts.fixed || opts.keep ? 0 : rtCfg.max };
+      rtShown = null;
+      rtSavePlan();
+      rtRenderPlan();
+      rtDraw(true);
+      if (!quiet) csEl("rtList").scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return true;
+    }).catch(function (e) { rtErr(e.message); toast(e.message); return false; }).finally(function () {
+      rtBusy = false;
+      csEl("rtGo").disabled = false; csEl("rtGo").textContent = "Plan my route";
+    });
+  }
+  function rtMake() {
+    rtReadForm();
+    if (!rtCfg.start) { rtErr("Set where you start from first."); return; }
+    var pool = rtPool();
+    if (!pool.length) { rtErr("No leads match. Change the area, sector or which leads."); return; }
+    if (rtCfg.open) pool = pool.filter(function (l) { var h = rtHours(l, rtNow().day); return !h || h.w.length; });
+    if (pool.length > 400) {                         // far more than one day can hold: only the closest matter
+      pool = pool.map(function (l) { return [rtFar(rtCfg.start, l.geo.ll), l]; }).sort(function (a, b) { return a[0] - b[0]; })
+        .slice(0, 400).map(function (x) { return x[1]; });
+    }
+    rtAsk(pool, {});
+  }
+  /* The same places again: in the order given, or in the best order. */
+  function rtRedo(ids, best) {
+    var left = ids.filter(function (id) { return !rtDone(id); }).map(rtLead).filter(Boolean);
+    if (!left.length) {
+      if (!rtTrip) { rtPlan = null; rtSavePlan(); rtRenderPlan(); rtDraw(false); }
+      return;
+    }
+    if (left.length > 40) { toast("40 places is the most for one route"); return; }
+    var done = rtPlan ? rtPlan.stops.filter(function (s) { return rtDone(s.id); }) : [];
+    var from = rtTrip && rtHere ? [rtHere[1], rtHere[2]] : rtPlan ? rtPlan.start : rtCfg.start;
+    rtAsk(left, { fixed: !best, keep: best, free: true, max: left.length, start: from }, true).then(function (ok) {
+      if (ok && done.length) { rtPlan.stops = done.concat(rtPlan.stops); rtSavePlan(); rtRenderPlan(); rtDraw(false); }
+    });
+  }
+
+  function rtRenderPlan() {
+    var on = !!rtPlan;
+    csEl("rtList").hidden = !on;
+    csEl("rtForm").hidden = !!rtTrip;
+    csEl("rtStartBox").hidden = !!rtTrip;
+    rtRenderKpis();
+    if (!on) return;
+    var unsure = 0;
+    csEl("rtStops").innerHTML = rtPlan.stops.map(function (s, i) {
+      var l = rtLead(s.id);
+      if (!l) return "";
+      var h = rtHours(l, rtPlan.day), done = rtDone(s.id);
+      if (!h || !h.sure) unsure++;
+      return '<li data-id="' + esc(s.id) + '"><span class="rt-no" data-done="' + (done ? 1 : 0) + '">' + (done ? "✓" : i + 1) + "</span><div>" +
+        '<button type="button" class="rt-name" data-act="open">' + esc(l.name) + "</button>" +
+        '<div class="rt-sub">' + esc([l.area, l.vertical, l.qName ? "ask for " + l.qName : ""].filter(Boolean).join(" · ")) + "</div>" +
+        '<div class="rt-sub">' + esc(done ? "Visited" : rtKm(s.km) + " km, there about " + rtClock(s.arrive) + ", " + rtHoursText(l, rtPlan.day)) + "</div></div>" +
+        (done ? "<span></span>" : '<div class="rt-ctl"><button type="button" data-act="up" aria-label="Move up">↑</button><button type="button" data-act="down" aria-label="Move down">↓</button><button type="button" data-act="drop" aria-label="Remove">×</button></div>') + "</li>";
+    }).join("");
+    csEl("rtBack").textContent = rtPlan.back != null ? "Then " + rtKm(rtPlan.back) + " km back to where you started." : "";
+    var n = rtPlan.stops.length;
+    csEl("rtListNote").textContent = (rtPlan.asked && n < rtPlan.asked ? "Only " + n + " fit in your time, petrol and opening hours. " : "") +
+      (unsure ? "Google's hours for " + (unsure === n ? "these" : unsure + " of these") + " are not from a " + RT_DAYS[rtPlan.day] + ", so call before you go. " : "") + "Times are estimates with traffic added.";
+  }
+  function rtRenderKpis() {
+    var box = csEl("rtKpis"), t = rtTrip;
+    box.hidden = !rtPlan && !t;
+    if (box.hidden) return;
+    if (t) {
+      var done = Object.keys(t.done || {}).length;
+      box.innerHTML = rtTile("Visited", done + (rtPlan ? " of " + rtPlan.stops.length : ""), "places") + rtTile("Ridden", rtKm(t.km || 0) + " km", rtPlan ? "planned " + rtKm(t.planKm || rtPlan.km) + " km" : "") +
+        rtTile("Petrol", ((t.km || 0) / t.kmpl).toFixed(2) + " L", t.kmpl + " km on 1 litre") + rtTile("Cost so far", rtRupees(rtRs(t.km || 0, t)), "petrol at Rs " + t.price);
+    } else {
+      box.innerHTML = rtTile("Places", String(rtPlan.stops.length), "on this route") + rtTile("Distance", rtKm(rtPlan.km) + " km", rtPlan.back != null ? "with the way back" : "to the last place") +
+        rtTile("Petrol", (rtPlan.km / rtSet.kmpl).toFixed(2) + " L", rtSet.kmpl + " km on 1 litre") +
+        rtTile("Petrol cost", rtRupees(rtRs(rtPlan.km)), rtRupees(Math.round(rtRs(rtPlan.km) / rtPlan.stops.length)) + " per place") + rtTile("Finished about", rtClock(rtPlan.finish), "leaving " + rtClock(rtPlan.depart));
+    }
+  }
+
+  /* ---------- the trip on the phone ---------- */
+
+  function rtBegin() {
+    rtReadForm();
+    if (!rtCfg.rider) { rtErr("Write your name first."); csEl("rtRider").focus(); toast("Write your name first"); return; }
+    if (!navigator.geolocation) { toast("This phone does not give its location to websites"); return; }
+    var btn = csEl("rtStart");
+    btn.disabled = true; btn.textContent = "Getting your location…";
+    var reset = function () { btn.disabled = false; btn.textContent = "Start trip"; };
+    navigator.geolocation.getCurrentPosition(function (p) {
+      rtCall("/start", { rider: rtCfg.rider, plan: { km: rtPlan.km, stops: rtPlan.stops.length } }).then(function (d) {
+        rtTrip = { id: d.id, token: d.token, kmpl: d.kmpl, price: d.price, km: 0, planKm: rtPlan.km, done: {} };
+        rtOut = { pts: [], calls: [] }; rtTrail = []; rtArrived = null; rtShown = null;
+        rtSaveTrip(); rtSaveOut();
+        rtGot(p);
+        rtRun();
+      }).catch(function (e) { toast(e.message); rtErr(e.message); }).finally(reset);
+    }, function (e) {
+      reset();
+      toast(e.code === 1 ? "Allow location for this page first" : "No location yet, try again outside");
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 });
+  }
+
+  function rtGot(p) {
+    rtGpsBad = "";
+    var f = [Math.round(p.timestamp / 1000), Number(p.coords.latitude.toFixed(6)), Number(p.coords.longitude.toFixed(6)), Math.round(p.coords.accuracy)];
+    if (f[0] < 1e9) f[0] = Math.round(Date.now() / 1000);
+    var last = rtOut.pts[rtOut.pts.length - 1] || rtHere;
+    rtHere = f;
+    if (rtTrip && !rtTrip.ending && (!last || f[0] - last[0] >= 4)) {
+      rtOut.pts.push(f);
+      if (f[3] <= 100) {
+        var t = rtTrail[rtTrail.length - 1];
+        if (!t || rtFar(t, [f[1], f[2]]) > .02) rtTrail.push([f[1], f[2], 0]);
+      }
+      if (rtOut.pts.length > 6000) rtOut.pts.splice(0, 1000);
+      rtSaveOut();
+    }
+    rtRenderLive();
+    if (rtMap && !rtShown && !csEl("viewRoutes").hidden) {
+      rtLayers.me.clearLayers();
+      L.circleMarker([f[1], f[2]], { radius: 9, color: "#fff", weight: 3, fillColor: "#2F7DE1", fillOpacity: 1 }).addTo(rtLayers.me);
+      if (rtTrip) { rtLayers.trail.clearLayers(); rtDrawTrail(rtTrail); }
+    }
+  }
+  function rtWakeUp() {                              // keep the screen on, or the phone stops giving locations
+    if (!rtTrip || !navigator.wakeLock || document.visibilityState !== "visible") return;
+    navigator.wakeLock.request("screen").then(function (w) { rtWake = w; }).catch(function () {});
+  }
+  function rtRun() {
+    csEl("rtNow").hidden = false;
+    csEl("tabRoutesDot").dataset.state = "ready";
+    if (rtWatch === null && navigator.geolocation) {
+      rtWatch = navigator.geolocation.watchPosition(rtGot, function (e) {
+        rtGpsBad = e.code === 1 ? "Location is blocked. Allow it for this page." : "Waiting for GPS…";
+        rtRenderLive();
+      }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 30000 });
+    }
+    rtWakeUp();
+    if (!rtSendTimer) rtSendTimer = setInterval(rtSend, 15000);
+    rtSend();
+    rtRenderPlan(); rtRenderNext(); rtRenderLive(); rtDraw(true);
+  }
+  function rtStop() {
+    if (rtWatch !== null) navigator.geolocation.clearWatch(rtWatch);
+    clearInterval(rtSendTimer);
+    if (rtWake) rtWake.release().catch(function () {});
+    rtWatch = rtSendTimer = rtWake = null;
+    csEl("rtNow").hidden = true;
+    csEl("tabRoutesDot").dataset.state = "off";
+  }
+  /* Locations first, then visits, then the finish, so nothing arrives after the trip is closed. */
+  function rtSend() {
+    if (!rtTrip || rtSending) return Promise.resolve();
+    var head = { "X-Trip": rtTrip.token }, id = rtTrip.id;
+    var step = function () {
+      if (rtOut.pts.length) {
+        var part = rtOut.pts.slice(0, 1500);
+        return rtCall("/points", { id: id, pts: part }, head).then(function (d) {
+          rtOut.pts = rtOut.pts.slice(part.length); rtSaveOut();
+          rtTrip.km = d.km; rtSaveTrip();
+          return step();
+        });
+      }
+      if (rtOut.calls.length) {
+        var c = rtOut.calls[0];
+        return rtCall(c.path, Object.assign({ id: id }, c.body), head).then(function (d) {
+          rtOut.calls.shift(); rtSaveOut();
+          if (c.path === "/end") return rtFinished(d);
+          return step();
+        });
+      }
+      return Promise.resolve();
+    };
+    rtSending = true;
+    return step().then(function () { rtNetBad = false; }).catch(function (e) {
+      if (e.status === 404 || e.status === 409) {    // closed or deleted on the server: this phone is done with it
+        toast("This trip was closed"); rtStop(); rtTrip = null; rtOut = { pts: [], calls: [] }; rtSaveTrip(); rtSaveOut(); rtRenderPlan();
+      } else if (e.status === 400 && !rtOut.pts.length) { rtOut.calls.shift(); rtSaveOut(); }
+      else rtNetBad = true;
+    }).finally(function () { rtSending = false; if (rtTrip) { rtRenderLive(); rtRenderKpis(); } });
+  }
+  function rtRenderLive() {
+    if (!rtTrip) return;
+    var el = csEl("rtLive"), msg;
+    if (rtTrip.ending) msg = "Finishing. Waiting for internet to send the last part.";
+    else if (rtGpsBad) msg = rtGpsBad;
+    else if (rtNetBad) msg = "No internet. Your trip is saved on the phone and will be sent later.";
+    else msg = "Trip running. Zayan can see your location.";
+    el.dataset.bad = rtGpsBad || rtNetBad ? "1" : "0";
+    el.querySelector("span").textContent = msg;
+  }
+  function rtRenderNext() {
+    if (!rtTrip) return;
+    var s = rtPlan && rtPlan.stops.filter(function (x) { return !rtDone(x.id); })[0];
+    var l = rtArrived ? rtLead(rtArrived) : s && rtLead(s.id);
+    if (!l) { csEl("rtNext").innerHTML = "<h3>All places done</h3><p class=\"cs-hint\">Ride back, then finish the trip.</p>"; return; }
+    var tel = /^\+?[\d\s().-]{7,}$/.test(l.phone || "") ? "tel:" + l.phone.replace(/[^\d+]/g, "") : "";
+    var html = '<span class="kpi-label">' + (rtArrived ? "You are at" : "Next place") + "</span><h3>" + esc(l.name) + "</h3>" +
+      '<p class="rt-sub" style="margin:4px 0 10px">' + esc([l.qName ? "Ask for " + l.qName : "", rtHoursText(l, rtNow().day).replace(/^./, function (c) { return c.toUpperCase(); }), l.address].filter(Boolean).join(". ")) + "</p>";
+    if (rtArrived) {
+      html += '<label class="cs-field">What happened<textarea id="rtNote" placeholder="Who you spoke to, what they said, when to go back"></textarea></label>' +
+        '<div class="rt-btns" style="margin-top:8px">' + STATUSES.filter(function (x) { return x.id !== "new"; }).map(function (x) {
+          return '<button type="button" data-res="' + x.id + '">' + esc(x.label) + "</button>"; }).join("") + "</div>" +
+        '<p class="cs-hint" style="margin-top:8px">Pick one to save it on the lead and go to the next place.</p>';
+    } else {
+      html += '<div class="rt-btns"><a class="rt-btn btn-primary" href="' + esc(rtGoogle(l)) + '" target="_blank" rel="noopener">Take me there</a>' +
+        (tel ? '<a class="rt-btn" href="' + esc(tel) + '">Call</a>' : "") + '<button type="button" data-act="open">See lead</button></div>' +
+        '<div class="rt-btns" style="margin-top:8px"><button type="button" data-act="here">I\'m here</button><button type="button" data-act="skip">Skip</button></div>';
+    }
+    csEl("rtNext").innerHTML = html;
+    csEl("rtNext").dataset.id = l.id;
+  }
+  function rtAt() { return rtHere && Date.now() / 1000 - rtHere[0] < 120 ? [rtHere[1], rtHere[2]] : null; }
+  function rtVisitCall(l, status, note) {
+    rtOut.calls.push({ path: "/visit", body: { lead: l.id, name: l.name, at: rtAt(), goal: l.geo.ll, status: status, note: note, t: Math.round(Date.now() / 1000) } });
+    rtSaveOut();
+    rtSend();
+  }
+  function rtResult(status) {
+    var l = rtLead(rtArrived), note = csEl("rtNote").value.trim(), e = entry(l.id);
+    var line = "[" + rtWhen(Date.now() / 1000) + " · visit · " + rtCfg.rider + "]" + (note ? " " + note : "");
+    e.note = (e.note ? e.note.replace(/\s+$/, "") + "\n" : "") + line;
+    e.status = status;
+    e.updatedAt = Date.now();
+    persist(l.id);
+    rtVisitCall(l, status, note);
+    rtTrip.done[l.id] = status;
+    rtArrived = null;
+    rtSaveTrip(); render(); rtRenderPlan(); rtRenderNext(); rtDraw(false);
+    toast("Saved");
+  }
+  function rtFinish() {
+    if (!rtTrip || rtTrip.ending) { rtSend(); return; }
+    if (!confirm("Finish the trip and stop sharing your location?")) return;
+    rtTrip.ending = true;
+    rtOut.calls.push({ path: "/end", body: {} });
+    if (rtWatch !== null) { navigator.geolocation.clearWatch(rtWatch); rtWatch = null; }
+    rtSaveTrip(); rtSaveOut(); rtRenderLive();
+    rtSend();
+  }
+  function rtFinished(d) {
+    rtStop();
+    rtTrip = null; rtPlan = null; rtTrail = []; rtArrived = null; rtHere = null;
+    rtSaveTrip(); rtSavePlan();
+    rtRenderPlan(); rtRenderForm();
+    csEl("rtKpis").hidden = false;
+    csEl("rtKpis").innerHTML = rtTile("Trip finished", d.visits + (d.visits === 1 ? " place" : " places"), "visited") + rtTile("Ridden", rtKm(d.km) + " km", "") +
+      rtTile("Petrol", d.litres.toFixed(2) + " L", d.kmpl + " km on 1 litre") + rtTile("Petrol cost", rtRupees(d.rs), "petrol at Rs " + d.price);
+    rtDraw(false);
+    toast("Trip finished");
+    if (!csEl("rtBoss").hidden) rtLoadTrips();
+  }
+
+  /* ---------- trips and costs (boss code) ---------- */
+
+  function rtLoadTrips() {
+    if (!rtBossCode()) return Promise.resolve(false);
+    return rtCall("/trips?days=" + csEl("rtDays").value).then(function (d) {
+      rtBossTrips = d.trips;
+      var first = csEl("rtBoss").hidden, live = d.trips.filter(function (t) { return t.live; });
+      rtSet = d.settings;
+      csEl("rtBoss").hidden = false; csEl("rtBossForm").hidden = true; csEl("rtLock").hidden = false; csEl("rtBossErr").textContent = "";
+      if (first) { csEl("rtKmpl").value = rtSet.kmpl; csEl("rtPrice").value = rtSet.price; }
+      rtRenderForm(); rtRenderTrips(d.now);
+      clearTimeout(rtBossTimer);
+      rtBossTimer = setTimeout(rtTick, live.length ? 20000 : 90000);
+      return true;
+    }).catch(function (e) {
+      csEl("rtBossErr").textContent = e.status === 401 ? "Wrong boss code." : e.message;
+      if (e.status === 401) { csSaveJson("signalboard.route.boss", ""); csEl("rtBoss").hidden = true; csEl("rtBossForm").hidden = false; csEl("rtLock").hidden = true; }
+      else { clearTimeout(rtBossTimer); rtBossTimer = setTimeout(rtTick, 60000); }
+      return false;
+    });
+  }
+  function rtTick() {
+    if (csEl("viewRoutes").hidden || document.visibilityState !== "visible") { rtBossTimer = setTimeout(rtTick, 20000); return; }
+    rtLoadTrips().then(function (ok) { if (ok && rtShown && rtShown.live) rtOpenTrip(rtShown.id, true); });
+  }
+  function rtAgo(s) { return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago"; }
+  function rtRenderTrips(now) {
+    var names = Array.from(new Set(rtBossTrips.map(function (t) { return t.rider; }))).sort(), sel = csEl("rtWhoTrip"), was = sel.value;
+    fillSelect("rtWhoTrip", names, "Everyone");
+    if (names.indexOf(was) !== -1) sel.value = was;
+    var list = rtBossTrips.filter(function (t) { return !sel.value || t.rider === sel.value; });
+    var sum = function (k) { return list.reduce(function (a, t) { return a + t[k]; }, 0); };
+    var km = sum("km"), rs = sum("rs"), v = sum("visits"), live = list.filter(function (t) { return t.live; });
+    csEl("rtBossKpis").innerHTML = rtTile("Petrol cost", rtRupees(rs), sum("litres").toFixed(2) + " litres") + rtTile("Ridden", rtKm(km) + " km", list.length + (list.length === 1 ? " trip" : " trips")) +
+      rtTile("Places visited", String(v), v ? rtRupees(Math.round(rs / v)) + " petrol per place" : "none yet") +
+      rtTile("Out now", live.length ? live.map(function (t) { return t.rider; }).join(", ") : "Nobody", live.length ? "last seen " + rtAgo(now - (live[0].seen || live[0].t0)) : "");
+    csEl("rtNoTrips").hidden = list.length > 0;
+    csEl("rtTrips").innerHTML = list.map(function (t) {
+      return '<tr data-id="' + t.id + '" tabindex="0" aria-current="' + (rtShown && rtShown.id === t.id) + '"><td>' + esc(rtWhen(t.t0)) + (t.live ? ' <span class="cs-chip" data-tone="good">out now</span>' : "") + "</td><td>" + esc(t.rider) +
+        '</td><td class="num">' + rtKm(t.km) + '</td><td class="num">' + t.litres.toFixed(2) + '</td><td class="num">' + esc(rtRupees(t.rs)) + '</td><td class="num">' + t.visits + (t.plan ? " of " + t.plan.stops : "") +
+        '</td><td class="num">' + (t.visits ? esc(rtRupees(Math.round(t.rs / t.visits))) : "—") + "</td></tr>";
+    }).join("");
+  }
+  function rtOpenTrip(id, quiet) {
+    return rtCall("/trip?id=" + id).then(function (t) {
+      rtShown = t;
+      csEl("rtTrips").querySelectorAll("tr").forEach(function (r) { r.setAttribute("aria-current", String(Number(r.dataset.id) === id)); });
+      csEl("rtTripBox").innerHTML = '<div class="cs-panel-head"><h2>' + esc(t.rider + ", " + rtWhen(t.t0)) + '</h2><button type="button" class="cs-link" id="rtDel">Delete this trip</button></div>' +
+        '<p class="cs-hint" style="margin:6px 0">' + esc(rtKm(t.km) + " km" + (t.plan ? ", planned " + rtKm(t.plan.km) + " km" : "") + ", petrol " + rtRupees(t.rs) + " at Rs " + t.price + " a litre and " + t.kmpl + " km on 1 litre." +
+          (t.gap_km > .3 ? " " + rtKm(t.gap_km) + " km of it is the shortest road, because the phone was asleep." : "") + (t.t1 ? " Finished " + rtWhen(t.t1) + "." : " Not finished yet.")) + "</p>" +
+        (t.stops.length ? '<ol class="rt-stops">' + t.stops.map(function (s, i) {
+          var st = STATUSES.filter(function (x) { return x.id === s.status; })[0];
+          return '<li data-id="' + esc(s.lead) + '"><span class="rt-no" data-done="1">' + (i + 1) + '</span><div><button type="button" class="rt-name">' + esc(s.name) + '</button><div class="rt-sub">' +
+            esc(rtWhen(s.t) + ". " + (s.off == null ? "No location when they tapped I'm here." : s.off <= .25 ? "Was at the place." : "Was " + rtKm(s.off) + " km away from it.") + (s.note ? " " + s.note : "")) +
+            '</div></div><span class="cs-chip">' + esc(st ? st.label : "arrived") + "</span></li>";
+        }).join("") + "</ol>" : '<p class="cs-hint">No places visited on this trip.</p>');
+      rtDraw(!quiet);
+      if (!quiet) csEl("rtMap").scrollIntoView({ block: "center", behavior: "smooth" });
+    }).catch(function (e) { toast(e.message); });
+  }
+
+  /* ---------- start-up and events ---------- */
+
+  function rtOpenView() {
+    if (!rtBooted) rtBoot();
+    rtLoadMap().then(function () { if (rtMap) { rtMap.invalidateSize(); rtDraw(true); } });
+    rtRenderForm();
+    if (rtBossCode()) rtLoadTrips();
+    else if (window.sbTeam) rtCall("/settings").then(function (s) { rtSet = s; rtRenderForm(); rtRenderKpis(); }).catch(function () {});
+  }
+  function rtBoot() {
+    rtBooted = true;
+    var pk = LEADS.filter(function (l) { return l.country === "PK" && l.geo; });
+    var uniq = function (k) { return Array.from(new Set(pk.map(function (l) { return l[k]; }).filter(Boolean))).sort(); };
+    fillSelect("rtArea", uniq("area"), "All areas");
+    fillSelect("rtVert", uniq("vertical"), "All sectors");
+    csEl("rtRider").value = rtCfg.rider; csEl("rtEndAt").value = rtCfg.endAt; csEl("rtWho").value = rtCfg.who; csEl("rtArea").value = rtCfg.area; csEl("rtVert").value = rtCfg.vert;
+    csEl("rtMax").value = rtCfg.max; csEl("rtVisit").value = rtCfg.visit; csEl("rtUntil").value = rtCfg.until; csEl("rtBudget").value = rtCfg.budget; csEl("rtOpen").checked = rtCfg.open;
+    if (rtCfg.start) csEl("rtStartNote").textContent = "Same start as last time.";
+    if (rtPlan && rtPlan.stops.some(function (s) { return !rtLead(s.id); })) { rtPlan.stops = rtPlan.stops.filter(function (s) { return rtLead(s.id); }); }
+    if (rtPlan && !rtPlan.stops.length) rtPlan = null;
+    rtRenderPlan();
+    csEl("rtForm").addEventListener("change", rtReadForm);
+    csEl("rtBudget").addEventListener("input", rtReadForm);
+    csEl("rtMe").addEventListener("click", function () { rtPick(false); rtLocate(); });
+    csEl("rtPick").addEventListener("click", function () { rtPick(!rtPicking); });
+    csEl("rtGo").addEventListener("click", rtMake);
+    csEl("rtStart").addEventListener("click", rtBegin);
+    csEl("rtEnd").addEventListener("click", rtFinish);
+    csEl("rtBest").addEventListener("click", function () { rtRedo(rtPlan.stops.map(function (s) { return s.id; }), true); });
+    csEl("rtStops").addEventListener("click", function (ev) {
+      var b = ev.target.closest("button[data-act]"), li = ev.target.closest("li");
+      if (!b || !li) return;
+      var id = li.dataset.id, ids = rtPlan.stops.map(function (s) { return s.id; }), i = ids.indexOf(id), act = b.dataset.act;
+      if (act === "open") { openDrawer(rtLead(id)); return; }
+      if (act === "drop") ids.splice(i, 1);
+      else {
+        var j = act === "up" ? i - 1 : i + 1;
+        if (j < 0 || j >= ids.length || rtDone(ids[j])) return;
+        ids[i] = ids[j]; ids[j] = id;
+      }
+      rtRedo(ids, false);
+    });
+    csEl("rtAdd").addEventListener("input", function () {
+      var q = this.value.trim().toLowerCase(), have = {};
+      rtPlan.stops.forEach(function (s) { have[s.id] = 1; });
+      csEl("rtFound").innerHTML = q.length < 2 ? "" : pk.filter(function (l) { return !have[l.id] && l.name.toLowerCase().indexOf(q) !== -1; }).slice(0, 6).map(function (l) {
+        return '<li><button type="button" data-id="' + esc(l.id) + '">' + esc(l.name) + ' <span class="rt-sub">' + esc(l.area || "") + "</span></button></li>";
+      }).join("") || '<li class="cs-hint">Nothing found.</li>';
+    });
+    csEl("rtFound").addEventListener("click", function (ev) {
+      var b = ev.target.closest("button");
+      if (!b) return;
+      csEl("rtAdd").value = ""; csEl("rtFound").innerHTML = "";
+      rtRedo(rtPlan.stops.map(function (s) { return s.id; }).concat(b.dataset.id), true);
+    });
+    csEl("rtNext").addEventListener("click", function (ev) {
+      var b = ev.target.closest("button");
+      if (!b || !rtTrip) return;
+      var l = rtLead(this.dataset.id);
+      if (b.dataset.res) rtResult(b.dataset.res);
+      else if (b.dataset.act === "open") openDrawer(l);
+      else if (b.dataset.act === "here") { rtArrived = l.id; rtVisitCall(l, "", ""); rtRenderNext(); }
+      else if (b.dataset.act === "skip") rtRedo(rtPlan.stops.map(function (s) { return s.id; }).filter(function (x) { return x !== l.id; }), false);
+    });
+    csEl("rtMapNote").addEventListener("click", function (ev) {
+      if (ev.target.id !== "rtUnshow") return;
+      rtShown = null; csEl("rtTripBox").innerHTML = ""; rtDraw(true);
+      csEl("rtTrips").querySelectorAll("tr").forEach(function (r) { r.setAttribute("aria-current", "false"); });
+    });
+    csEl("rtBossForm").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      csSaveJson("signalboard.route.boss", csEl("rtBossCode").value.trim());
+      csEl("rtBossCode").value = "";
+      rtLoadTrips();
+    });
+    csEl("rtLock").addEventListener("click", function () {
+      csSaveJson("signalboard.route.boss", ""); clearTimeout(rtBossTimer);
+      csEl("rtBoss").hidden = true; csEl("rtBossForm").hidden = false; this.hidden = true; csEl("rtTripBox").innerHTML = "";
+      rtBossTrips = []; csEl("rtTrips").innerHTML = "";
+      if (rtShown) { rtShown = null; rtDraw(true); }
+    });
+    csEl("rtDays").addEventListener("change", rtLoadTrips);
+    csEl("rtWhoTrip").addEventListener("change", function () { rtRenderTrips(Date.now() / 1000); });
+    csEl("rtSaveSet").addEventListener("click", function () {
+      rtCall("/settings", { kmpl: Number(csEl("rtKmpl").value), price: Number(csEl("rtPrice").value) }).then(function (s) {
+        rtSet = s; rtRenderForm(); rtRenderKpis(); toast("Saved. New trips use these numbers.");
+      }).catch(function (e) { toast(e.message); });
+    });
+    var openRow = function (ev) { var r = ev.target.closest("tr"); if (r) rtOpenTrip(Number(r.dataset.id)); };
+    csEl("rtTrips").addEventListener("click", openRow);
+    csEl("rtTrips").addEventListener("keydown", function (ev) { if (ev.key === "Enter") openRow(ev); });
+    csEl("rtTripBox").addEventListener("click", function (ev) {
+      if (ev.target.id === "rtDel") {
+        if (!confirm("Delete this trip, its map and its cost? This can't be undone.")) return;
+        rtCall("/delete", { id: rtShown.id }).then(function () { rtShown = null; csEl("rtTripBox").innerHTML = ""; rtDraw(false); rtLoadTrips(); }).catch(function (e) { toast(e.message); });
+        return;
+      }
+      var li = ev.target.closest(".rt-name") && ev.target.closest("li"), l = li && rtLead(li.dataset.id);
+      if (l) openDrawer(l);
+    });
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible" && rtTrip) { rtWakeUp(); rtSend(); } });
+    window.addEventListener("online", function () { rtSend(); });
+    if (rtTrip) {                                    // the page was closed during a trip: carry on
+      rtRun();
+      rtCall("/trip?id=" + rtTrip.id, null, { "X-Trip": rtTrip.token }).then(function (t) {
+        rtTrail = t.trail.concat(rtTrail);
+        if (rtTrip) { rtTrip.km = t.km; rtSaveTrip(); rtRenderKpis(); rtDraw(false); }
+      }).catch(function () {});
+    }
+  }
+
+  // The Routes server needs the passcode, which is only known once it has been typed.
+  window.addEventListener("sb-open", function () { if (!csEl("viewRoutes").hidden) rtOpenView(); });
+
   // Always resolves to a real tab — including on a plain load with no
   // hash at all, which used to leave Today's KPIs and lists unbuilt
   // (they only got populated inside csShowView) even though its markup
@@ -5797,7 +6648,7 @@
       render();
       return "leads";
     }
-    return CS_TABS.indexOf(want) !== -1 ? want : "today";
+    return CS_TABS.indexOf(want) !== -1 ? want : rtTrip ? "routes" : "today";   // a running trip carries on after a reload
   }
   csShowView(csTabFromHash());
   // A #calls / #cost / #leads link opened while the page is already up (or
